@@ -181,8 +181,8 @@ export function initClassroomUI({ getState, clearSelection }) {
             for(const [key,control] of Object.entries({balls,record,memo,warning,remove}))control.dataset.focusKey=`${key}-${s.no}`;
             const notes=el('div','ui-roster-notes');
             notes.append(memo,warning);
-            controls.append(notes,balls,record);
-            info.append(name,controls);
+            controls.append(balls,record);
+            info.append(name,notes,controls);
             row.append(attendance,info,remove); list.append(row);
         }
         if (!list.childElementCount) list.append(el('p', 'ui-empty', students.length ? '조건에 맞는 학생이 없습니다.' : '명단·백업에서 학생 명단을 추가해 주세요.'));

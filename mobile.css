@@ -301,3 +301,23 @@ body:has(#app-container.hidden) #floating-group-btn-container { display: none !i
 #mobile-student-list .ui-roster-notes .ui-roster-icon { width: 30px; flex-basis: 30px; height: 30px; min-height: 30px; }
 #mobile-student-list > .ui-empty { grid-column: 1 / -1; }
 .ui-roster-tools { display: flex; justify-content: flex-end; }
+/* Compact roster toolbar and one-row identity/actions. */
+.ui-roster-top { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.ui-roster-top .ui-count { padding: 7px 8px; font-size: 11px; white-space: nowrap; }
+.ui-roster-top .ui-roster-tools { flex: 1; margin: 0; min-width: 0; }
+.ui-roster-top select { width: 100%; min-height: 34px; padding: 5px; font-size: 12px; }
+.ui-roster-top #roster-clear-selection { font-size: 11px; white-space: nowrap; min-height: 34px; padding: 4px; }
+#mobile-student-list .ui-student-row { display: grid; grid-template-columns: 24px minmax(0,1fr) 20px 20px; align-items: center; gap: 3px; padding: 17px 5px 5px; min-height: 0; }
+#mobile-student-list .ui-roster-info,#mobile-student-list .ui-roster-notes { display: contents; }
+#mobile-student-list .ui-attendance { position: static; width: 24px; height: 30px; font-size: 9px; grid-column: 1; grid-row: 1; }
+#mobile-student-list .ui-student-name { grid-column: 2; grid-row: 1; padding: 0; min-height: 32px; width: 100%; }
+#mobile-student-list .ui-student-name strong { font-size: 11px; line-height: 1.2; }
+#mobile-student-list .ui-student-name span { font-size: 9px; line-height: 1.25; }
+#mobile-student-list .ui-roster-notes .ui-roster-icon { width: 20px; height: 28px; min-height: 28px; }
+#mobile-student-list .ui-roster-memo { grid-column: 3; grid-row: 1; }
+#mobile-student-list .ui-roster-warning { grid-column: 4; grid-row: 1; }
+#mobile-student-list .ui-roster-memo svg { width: 17px; height: 19px; }
+#mobile-student-list .ui-warning-card { width: 12px; height: 18px; }
+#mobile-student-list .ui-roster-controls { grid-column: 1 / -1; grid-row: 2; margin-top: 2px; }
+#mobile-student-list .ui-roster-balls,#mobile-student-list .ui-roster-record { grid-row: 1; height: 30px; min-height: 30px; }
+#mobile-student-list .ui-roster-delete { width: 24px; height: 20px; top: 0; right: 0; font-size: 19px; }
