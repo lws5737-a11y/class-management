@@ -1,11 +1,11 @@
 import { auth, db, provider, firestorePersistenceReady, firestorePersistenceState } from './firebase-config.js';
 import { signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { doc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-import { applyRosterOverrides, buildBalancedTeamPlan, canDesignateCaptain, drawAcrossCycles, enforceCaptainLimits, getCaptainLimit, normalizeClassIdentity, parseRosterTable, parseStructuredJson, sortStudentsForGroupDisplay, sortStudentsForGroupingPriority } from './class-utils.mjs?v=20261122-2';
-import { initClassroomUI } from './mobile-ui.mjs?v=20261201-1';
+import { applyRosterOverrides, buildBalancedTeamPlan, canDesignateCaptain, drawAcrossCycles, enforceCaptainLimits, getCaptainLimit, normalizeClassIdentity, parseRosterTable, parseStructuredJson, sortStudentsForGroupDisplay, sortStudentsForGroupingPriority } from './class-utils.mjs?v=20261201-2';
+import { initClassroomUI } from './mobile-ui.mjs?v=20261201-2';
 let classroomUI = null;
-import { initVolleyball } from './volleyball.mjs?v=20261201-1';
-import { volleyballSettingsRows, readVolleyballSettings, restoreVolleyball } from './volleyball-backup.mjs?v=20261201-1';
+import { initVolleyball } from './volleyball.mjs?v=20261201-2';
+import { volleyballSettingsRows, readVolleyballSettings, restoreVolleyball } from './volleyball-backup.mjs?v=20261201-2';
 let volleyballData = {};
 let volleyballUI = null;
 
@@ -2232,6 +2232,7 @@ window.saveMemoImmediately = function() {
     if (student) {
         student.memo = document.getElementById('memo-modal-input').value;
         saveData();
+        classroomUI?.renderRoster();
     }
 }
 
@@ -2241,6 +2242,7 @@ window.cyclePenaltyCard = function(studentNo) {
     if (student) {
         normalizePenaltyCardState(student);
         student.penaltyCard = student.penaltyCard < 2 ? 2 : student.penaltyCard === 2 ? 3 : 0;
+        classroomUI?.renderRoster();
         if (student.penaltyCard === 1) window.showPenaltyCard('verbal');
         else if (student.penaltyCard === 2) window.showPenaltyCard('yellow');
         else if (student.penaltyCard === 3) window.showPenaltyCard('red');

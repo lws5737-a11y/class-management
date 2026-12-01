@@ -72,9 +72,25 @@ try {
             await page.locator('.ui-student-name').first().click();
             assert.equal(await page.locator('#float-group-count').textContent(), '1명');
             await page.locator('#roster-clear-selection').click();
-            await page.locator('.ui-student-more').first().click();
-            assert.equal(await page.locator('dialog[open]').count(), 1);
-            await page.getByRole('button', { name: '닫기', exact: true }).click();
+            assert.equal(await page.locator('.ui-student-more').count(),0);
+            const row=page.locator('.ui-student-row').first();
+            await row.locator('.ui-roster-memo').click();
+            await page.locator('#memo-modal-input').fill('수업 관찰 메모');
+            await page.evaluate(()=>window.closeMemoModal());
+            assert.ok(await row.locator('.ui-roster-memo').evaluate(e=>e.classList.contains('has-memo')));
+            await row.locator('.ui-roster-warning').click();
+            assert.ok(await row.locator('.ui-roster-warning').evaluate(e=>e.classList.contains('is-yellow')));
+            await page.evaluate(()=>window.closeCardOverlay());
+            await row.locator('.ui-roster-warning').click();
+            assert.ok(await row.locator('.ui-roster-warning').evaluate(e=>e.classList.contains('is-red')));
+            await page.evaluate(()=>window.closeCardOverlay());
+            await row.locator('.ui-roster-warning').click();
+            for(const count of [2,3,1]){
+                await row.locator('.ui-roster-balls').click();
+                assert.equal(await row.locator('.ui-ball-stack span').count(),count);
+            }
+            assert.ok(!(await row.locator('.ui-roster-record').textContent()).includes('초'));
+            assert.equal(await row.locator('.ui-roster-delete').textContent(),'×');
             await page.screenshot({ path: resolve(output, `roster-${width}.png`), fullPage: false, animations: 'disabled' });
         }
         await page.locator('#tab-group').click();
