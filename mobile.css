@@ -328,3 +328,19 @@ body:has(#app-container.hidden) #floating-group-btn-container { display: none !i
 #mobile-student-list .ui-roster-identity .ui-roster-notes { display: flex; gap: 2px; flex: 0 0 auto; }
 #mobile-student-list .ui-roster-identity .ui-roster-icon { flex: 0 0 19px; width: 19px; }
 #mobile-student-list .ui-roster-delete { top: 1px; right: 1px; }
+#mobile-student-list .ui-student-row[data-gender="남"] { background: #eff7ff; border-color: #cbdff2; }
+#mobile-student-list .ui-student-row[data-gender="여"] { background: #fff3f7; border-color: #efd5df; }
+#mobile-student-list .ui-student-row.is-selected { background: #fff8d6; border-color: #d5a924; }
+#mobile-roster-genders { font-size: 10px; font-weight: 700; white-space: nowrap; color: #52657d; }
+.ui-roster-top { gap: 4px; }
+.ui-roster-top .ui-count { padding: 6px; font-size: 10px; }
+.ui-roster-top select { font-size: 11px; }
+body[data-tab="group"] #floating-group-btn-container { display: none !important; }
+#unassigned-area { padding: 6px !important; }
+#unassigned-area .unassigned-heading { display: flex; justify-content: space-between; gap: 4px; min-height: 28px; margin: 0; white-space: nowrap; }
+#unassigned-area .unassigned-heading h3 { font-size: 12px; }
+#unassigned-area .unassigned-heading > span { flex-shrink: 0; white-space: nowrap; }
+#unassigned-area [data-unassigned-toggle] { width: 28px; height: 28px; border: 1px solid #cbd5e1; border-radius: 6px; background: white; }
+#unassigned-area.is-collapsed:not(.unassigned-floating) { min-height: 0; }
+#unassigned-area.is-collapsed:not(.unassigned-floating) > div:last-child { display: none; }
+#unassigned-area.unassigned-floating > div:last-child { display: flex; }
