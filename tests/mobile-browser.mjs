@@ -63,9 +63,7 @@ try {
         await page.getByRole('button', { name: '4-1 학급 선택', exact: true }).click();
         if (width < 768) {
             assert.equal(await page.locator('.ui-student-row').count(), 28);
-            await page.locator('#roster-search').fill('남궁');
-            assert.equal(await page.locator('.ui-student-row').count(), 4);
-            await page.locator('#roster-search').fill('');
+            assert.equal(await page.locator('#roster-search').count(),0);
             await page.locator('.ui-attendance').first().click();
             assert.equal(await page.locator('.ui-attendance').first().textContent(), '불참');
             await page.locator('.ui-attendance').first().click();

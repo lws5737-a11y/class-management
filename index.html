@@ -7,7 +7,7 @@
     <title>스마트 체육수업 (동산초)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-    <link rel="stylesheet" href="./style.css?v=20261201-2">
+    <link rel="stylesheet" href="./style.css?v=20261201-3">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght=400;700;900&display=swap');
         body { font-family: 'Noto Sans KR', sans-serif; background-color: #f8fafc; touch-action: manipulation; }
@@ -31,7 +31,7 @@
         .print-hide { display: flex; }
         @media print { .print-hide { display: none !important; } }
     </style>
-    <link rel="stylesheet" href="./mobile.css?v=20261201-2">
+    <link rel="stylesheet" href="./mobile.css?v=20261201-3">
 </head>
 <body class="text-slate-800 overscroll-y-none select-none">
 
@@ -124,9 +124,9 @@
             <!-- 1. 출석부 탭 -->
             <div id="student-management" class="hidden space-y-4">
                 <div id="mobile-roster" class="mobile-only">
-                    <div class="ui-page-heading"><div><p class="ui-eyebrow">CLASSROOM</p><h2>오늘의 출석부</h2></div><span id="mobile-roster-count" class="ui-count"></span></div>
-                    <p class="ui-hint">출석 버튼으로 참석 확인 · 이름을 눌러 측정 대상 선택</p>
-                    <div class="ui-roster-tools"><label class="ui-search"><span class="sr-only">학생 이름 또는 번호 검색</span><input id="roster-search" type="search" placeholder="이름 · 번호 검색" autocomplete="off"></label><label><span class="sr-only">학생 정렬</span><select id="roster-sort"><option value="no">번호순</option><option value="name">이름순</option><option value="ballSense">볼센스순</option><option value="recordMs">순발력순</option></select></label></div>
+                    <div class="ui-page-heading"><span id="mobile-roster-count" class="ui-count"></span></div>
+
+                    <div class="ui-roster-tools"><label><span class="sr-only">학생 정렬</span><select id="roster-sort"><option value="no">번호순</option><option value="name">이름순</option><option value="ballSense">볼센스순</option><option value="recordMs">순발력순</option></select></label></div>
                     <div class="ui-roster-filters" role="group" aria-label="출석 필터"><button type="button" data-roster-filter="all" aria-pressed="true">전체</button><button type="button" data-roster-filter="absent" aria-pressed="false">불참</button><button type="button" data-roster-filter="selected" aria-pressed="false">측정 선택</button><button id="roster-clear-selection" type="button">선택 해제</button></div>
                     <div id="mobile-student-list"></div>
                 </div>
@@ -442,6 +442,6 @@
 
     <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[150] hidden"></canvas>
 
-    <script type="module" src="app.js?v=20261201-2"></script>
+    <script type="module" src="app.js?v=20261201-3"></script>
 </body>
 </html>

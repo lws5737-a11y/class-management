@@ -25,7 +25,7 @@ export function initClassroomUI({ getState, clearSelection }) {
         return node;
     };
     const list = document.getElementById('mobile-student-list');
-    const search = document.getElementById('roster-search');
+
     const sort = document.getElementById('roster-sort');
     let filter = 'all', rosterClass = null, previousTab = null, previousClass = null;
     const jumpRopeDrafts = new Map();
@@ -137,12 +137,12 @@ export function initClassroomUI({ getState, clearSelection }) {
     }
     function renderRoster() {
         const { students, currentClass, currentGroupMode } = getState();
-        if (rosterClass !== currentClass) { rosterClass = currentClass; search.value = ''; filter = 'all'; }
+        if (rosterClass !== currentClass) { rosterClass = currentClass; filter = 'all'; }
         document.getElementById('mobile-roster-count').textContent = `참석 ${students.filter(s => s.attendance).length} / ${students.length}`;
         document.querySelectorAll('[data-roster-filter]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rosterFilter === filter)));
         const activeKey = list.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
         list.replaceChildren();
-        for (const s of sortRoster(students, sort.value, search.value, filter)) {
+        for (const s of sortRoster(students, sort.value, '', filter)) {
             const row = el('article', `ui-student-row${s.attendance ? '' : ' is-absent'}${s.selected ? ' is-selected' : ''}`);
             const attendance = button(s.attendance ? '출석' : '불참', () => window.toggleAttendance(s.no), 'ui-attendance');
             attendance.setAttribute('aria-label', `${s.name} ${s.attendance ? '출석, 불참으로 변경' : '불참, 출석으로 변경'}`);
@@ -179,7 +179,9 @@ export function initClassroomUI({ getState, clearSelection }) {
             const remove = button('×', () => window.deleteStudent(s.no), 'ui-roster-delete');
             remove.setAttribute('aria-label', `${s.name} 학생 삭제`);
             for(const [key,control] of Object.entries({balls,record,memo,warning,remove}))control.dataset.focusKey=`${key}-${s.no}`;
-            controls.append(balls,record,memo,warning);
+            const notes=el('div','ui-roster-notes');
+            notes.append(memo,warning);
+            controls.append(notes,balls,record);
             info.append(name,controls);
             row.append(attendance,info,remove); list.append(row);
         }
@@ -199,7 +201,7 @@ export function initClassroomUI({ getState, clearSelection }) {
         previousTab = currentTab; previousClass = currentClass;
         renderRoster();
     }
-    search.addEventListener('input', renderRoster);
+
     sort.addEventListener('change', renderRoster);
     document.querySelectorAll('[data-roster-filter]').forEach(b => b.addEventListener('click', () => { filter = b.dataset.rosterFilter; renderRoster(); }));
     document.getElementById('roster-clear-selection').addEventListener('click', clearSelection);
