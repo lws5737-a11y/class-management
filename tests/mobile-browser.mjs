@@ -64,6 +64,11 @@ try {
         if (width < 768) {
             assert.equal(await page.locator('.ui-student-row').count(), 28);
             assert.equal(await page.locator('#roster-search').count(),0);
+            await page.locator('#roster-sort').selectOption('gender');
+            const placements=await page.locator('.ui-student-row').evaluateAll(rows=>rows.map(r=>({gender:r.dataset.gender,col:r.style.gridColumn,row:r.style.gridRow})));
+            for(const p of placements)assert.equal(p.col,p.gender==='남'?'1':'2');
+            for(const gender of ['남','여'])assert.deepEqual(placements.filter(p=>p.gender===gender).map(p=>Number(p.row)),Array.from({length:placements.filter(p=>p.gender===gender).length},(_,i)=>i+1));
+            await page.locator('#roster-sort').selectOption('no');
             await page.locator('.ui-attendance').first().click();
             assert.equal(await page.locator('.ui-attendance').first().textContent(), '불참');
             await page.locator('.ui-attendance').first().click();

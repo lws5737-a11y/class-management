@@ -321,3 +321,10 @@ body:has(#app-container.hidden) #floating-group-btn-container { display: none !i
 #mobile-student-list .ui-roster-controls { grid-column: 1 / -1; grid-row: 2; margin-top: 2px; }
 #mobile-student-list .ui-roster-balls,#mobile-student-list .ui-roster-record { grid-row: 1; height: 30px; min-height: 30px; }
 #mobile-student-list .ui-roster-delete { width: 24px; height: 20px; top: 0; right: 0; font-size: 19px; }
+/* Keep note/card actions beside the name, away from the corner delete action. */
+#mobile-student-list .ui-student-row { grid-template-columns: 24px minmax(0,1fr); padding-top: 25px; }
+#mobile-student-list .ui-roster-identity { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 3px; min-width: 0; }
+#mobile-student-list .ui-roster-identity .ui-student-name { width: auto; flex: 0 1 auto; min-width: 0; }
+#mobile-student-list .ui-roster-identity .ui-roster-notes { display: flex; gap: 2px; flex: 0 0 auto; }
+#mobile-student-list .ui-roster-identity .ui-roster-icon { flex: 0 0 19px; width: 19px; }
+#mobile-student-list .ui-roster-delete { top: 1px; right: 1px; }
