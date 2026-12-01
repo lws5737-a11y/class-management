@@ -1,11 +1,11 @@
 import { auth, db, provider, firestorePersistenceReady, firestorePersistenceState } from './firebase-config.js';
 import { signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { doc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-import { applyRosterOverrides, buildBalancedTeamPlan, canDesignateCaptain, drawAcrossCycles, enforceCaptainLimits, getCaptainLimit, normalizeClassIdentity, parseRosterTable, parseStructuredJson, sortStudentsForGroupDisplay, sortStudentsForGroupingPriority } from './class-utils.mjs?v=20261201-5';
-import { initClassroomUI } from './mobile-ui.mjs?v=20261201-5';
+import { applyRosterOverrides, buildBalancedTeamPlan, canDesignateCaptain, drawAcrossCycles, enforceCaptainLimits, getCaptainLimit, normalizeClassIdentity, parseRosterTable, parseStructuredJson, sortStudentsForGroupDisplay, sortStudentsForGroupingPriority } from './class-utils.mjs?v=20261201-6';
+import { initClassroomUI } from './mobile-ui.mjs?v=20261201-6';
 let classroomUI = null;
-import { initVolleyball } from './volleyball.mjs?v=20261201-5';
-import { volleyballSettingsRows, readVolleyballSettings, restoreVolleyball } from './volleyball-backup.mjs?v=20261201-5';
+import { initVolleyball } from './volleyball.mjs?v=20261201-6';
+import { volleyballSettingsRows, readVolleyballSettings, restoreVolleyball } from './volleyball-backup.mjs?v=20261201-6';
 let volleyballData = {};
 let volleyballUI = null;
 
@@ -879,11 +879,17 @@ window.handleStudentCardClick = function(studentNo) {
     }
     const group = currentGroupMode, cls = currentClass;
     const select = () => {
-        if (currentClass === cls && currentGroupMode === group && currentTab === 'group') window.toggleSelection(studentNo);
+        // Group taps do not select students for measurement.
     };
     pendingCardTap = {key, select, timer:setTimeout(() => { pendingCardTap = null; select(); }, 350)};
 };
 
+const collapsedUnassigned = new Set();
+window.toggleUnassigned = function() {
+    const key=JSON.stringify([currentClass,currentGroupMode]);
+    if(collapsedUnassigned.has(key))collapsedUnassigned.delete(key);else collapsedUnassigned.add(key);
+    window.renderGroups();
+};
 window.handleGroupAreaClick = function(groupId) {
 };
 
@@ -3284,13 +3290,6 @@ window.setGroupMode = function(mode, isInit = false) {
         }
     });
 
-    const descEl = document.getElementById('group-mode-desc');
-
-    if (mode === 'mixed2') descEl.innerHTML = "<b>혼성 2팀</b> 편성 결과입니다.";
-    else if (mode === 'mixed3') descEl.innerHTML = "<b>혼성 3팀</b> 편성 결과입니다.";
-    else if (mode === 'mixed4') descEl.innerHTML = "<b>혼성 4팀</b> 편성 결과입니다.";
-    else if (mode === 'gender') descEl.innerHTML = "<b>동성 4팀 (남2/여2)</b> 편성 결과입니다.";
-
     window.updateGroupDrawSelect(); 
     if(!isInit) window.renderStudentList();
     window.renderGroups();
@@ -3912,7 +3911,7 @@ window.renderGroups = function() {
                         badgeColor = s.gender === '남' ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-pink-50 text-pink-800 border-pink-200';
                     }
 
-                    let isSelected = s.selected;
+                    let isSelected = false;
                     let selectedStyle = isSelected ? 'ring-4 ring-yellow-400 bg-yellow-100 transform scale-105 z-10 shadow-lg' : 'shadow-sm hover:shadow hover:-translate-y-0.5';
                     if (isSelected) badgeColor = 'text-yellow-800 border-yellow-300';
 
@@ -3964,20 +3963,6 @@ window.renderGroups = function() {
                 }).join('')}
             </div>
 
-            <div class="bg-white/50 border-t-[3px] border-slate-900 p-1 flex flex-col justify-center items-center gap-1 print-hide">
-                 <div class="w-full flex justify-between items-center gap-0.5 sm:gap-1 overflow-hidden">
-                     <button id="mode-icon-${i}" onclick="window.toggleTimerMode(${i})" class="text-[10px] sm:text-sm hover:scale-110 transition bg-white w-5 h-5 sm:w-8 sm:h-8 shrink-0 rounded-full shadow-sm flex items-center justify-center border border-slate-200">
-                         ${t.mode === 'stopwatch' ? '⏱️' : '⏳'}
-                     </button>
-                     <div class="flex-1 min-w-0 mx-0.5 bg-white border border-slate-200 rounded text-center cursor-pointer shadow-inner px-1 overflow-hidden flex items-center justify-center h-5 sm:h-8" onclick="window.manualTimeEdit(${i})">
-                         <span id="time-display-${i}" class="font-mono text-[9px] sm:text-sm font-black tracking-tighter truncate ${timeColorClass} block w-full">${timerDisplayVal}</span>
-                     </div>
-                     <div class="flex gap-0.5 shrink-0">
-                         <button id="btn-play-${i}" onclick="window.toggleTimerPlay(${i})" class="bg-white text-slate-400 w-5 h-5 sm:w-8 sm:h-8 shrink-0 rounded-full border border-slate-200 shadow-sm hover:text-blue-500 transition flex items-center justify-center text-[9px] sm:text-sm font-bold">▶</button>
-                         <button onclick="window.resetTimer(${i})" class="bg-white text-slate-400 w-5 h-5 sm:w-8 sm:h-8 shrink-0 rounded-full border border-slate-200 shadow-sm hover:text-red-500 transition flex items-center justify-center text-[9px] sm:text-sm font-bold">↻</button>
-                     </div>
-                 </div>
-            </div>
         </div>`;
     }
 
@@ -3991,9 +3976,9 @@ window.renderGroups = function() {
          ondrop="window.handleDropOnGroup(event, 0)" 
          onclick="window.handleGroupAreaClick(0)">
         
-        <div class="flex items-center gap-2 mb-2 px-1">
+        <div class="unassigned-heading flex items-center gap-2 px-1">
             <h3 class="font-bold text-sm sm:text-base text-slate-600 flex items-center gap-1">
-                <span>🤷 미편성 영역</span>
+                <span>미편성 영역</span><button type="button" data-unassigned-toggle aria-label="미편성 영역 열기·숨기기" onclick="event.stopPropagation(); window.toggleUnassigned()">▲</button>
             </h3>
             <span class="text-[10px] sm:text-xs font-bold text-slate-500 bg-slate-200 px-2 py-0.5 rounded-full">${unassignedStudents.length}명</span>
         </div>
@@ -4019,7 +4004,7 @@ window.renderGroups = function() {
                     badgeColor = s.gender === '남' ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-pink-50 text-pink-800 border-pink-200';
                 }
 
-                let isSelected = s.selected;
+                let isSelected = false;
                 let selectedStyle = isSelected ? 'ring-4 ring-yellow-400 bg-yellow-100 transform scale-105 z-10 shadow-lg' : 'shadow-sm hover:shadow hover:-translate-y-0.5';
                 if (isSelected) badgeColor = 'text-yellow-800 border-yellow-300';
 
@@ -4071,6 +4056,14 @@ window.renderGroups = function() {
     </div>`;
     
     container.innerHTML = html;
+    const unassigned = document.getElementById('unassigned-area');
+    if(unassigned) {
+        const collapsed = collapsedUnassigned.has(JSON.stringify([currentClass,currentGroupMode]));
+        unassigned.classList.toggle('is-collapsed',collapsed);
+        const toggle=unassigned.querySelector('[data-unassigned-toggle]');
+        toggle?.setAttribute('aria-expanded',String(!collapsed));
+        if(toggle)toggle.textContent=collapsed?'▼':'▲';
+    }
     classroomUI?.enhanceGroups();
 }
 
@@ -4359,7 +4352,7 @@ window.updateFloatingStopwatchBtn = function() {
     const countSpan = document.getElementById('float-group-count');
     
     if(btnContainer && countSpan) {
-        if(selectedCount > 0) {
+        if(selectedCount > 0 && currentTab === 'student') {
             btnContainer.classList.remove('hidden');
             countSpan.innerText = `${selectedCount}명`;
         } else {

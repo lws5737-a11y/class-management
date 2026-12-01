@@ -139,6 +139,7 @@ export function initClassroomUI({ getState, clearSelection }) {
         const { students, currentClass, currentGroupMode } = getState();
         if (rosterClass !== currentClass) { rosterClass = currentClass; filter = 'all'; }
         document.getElementById('mobile-roster-count').textContent = `참석 ${students.filter(s => s.attendance).length} / ${students.length}`;
+        document.getElementById('mobile-roster-genders').textContent = `남 ${students.filter(s=>s.attendance && s.gender==='남').length} · 여 ${students.filter(s=>s.attendance && s.gender==='여').length}`;
         document.querySelectorAll('[data-roster-filter]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rosterFilter === filter)));
         const activeKey = list.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
         list.replaceChildren();

@@ -97,6 +97,17 @@ try {
             await page.screenshot({ path: resolve(output, `roster-${width}.png`), fullPage: false, animations: 'disabled' });
         }
         await page.locator('#tab-group').click();
+        assert.equal(await page.locator('#group-section [id^="btn-play-"]').count(),0);
+        const selectedBefore=await page.evaluate(()=>window.__fixtureState().classData['4-1'].filter(s=>s.selected).map(s=>s.no));
+        await page.locator('#group-result .student-card[data-student-no="1"] .group-name-card > span').click();
+        await page.waitForTimeout(400);
+        assert.deepEqual(await page.evaluate(()=>window.__fixtureState().classData['4-1'].filter(s=>s.selected).map(s=>s.no)),selectedBefore);
+        await page.locator('[data-unassigned-toggle]').click();
+        assert.equal(await page.locator('#unassigned-area > div').last().isVisible(),false);
+        await page.evaluate(()=>window.renderGroups());
+        assert.equal(await page.locator('[data-unassigned-toggle]').getAttribute('aria-expanded'),'false');
+        await page.locator('[data-unassigned-toggle]').click();
+        assert.equal(await page.locator('#unassigned-area > div').last().isVisible(),true);
         const sameGroupOrder=()=>page.locator('#group-result > [data-group-id="1"] .student-card').evaluateAll(cards=>cards.map(c=>Number(c.dataset.studentNo)));
         const originalOrder=await sameGroupOrder();
         await page.evaluate(()=>window.handleStudentDropLogic(1,5));
