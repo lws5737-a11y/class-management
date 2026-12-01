@@ -142,8 +142,14 @@ export function initClassroomUI({ getState, clearSelection }) {
         document.querySelectorAll('[data-roster-filter]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rosterFilter === filter)));
         const activeKey = list.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
         list.replaceChildren();
+        const genderRows = { '남': 0, '여': 0 };
         for (const s of sortRoster(students, sort.value, '', filter)) {
             const row = el('article', `ui-student-row${s.attendance ? '' : ' is-absent'}${s.selected ? ' is-selected' : ''}`);
+            row.dataset.gender = s.gender;
+            if(sort.value === 'gender' && Object.hasOwn(genderRows,s.gender)) {
+                row.style.gridColumn = s.gender === '남' ? '1' : '2';
+                row.style.gridRow = String(++genderRows[s.gender]);
+            }
             const attendance = button(s.attendance ? '출석' : '불참', () => window.toggleAttendance(s.no), 'ui-attendance');
             attendance.setAttribute('aria-label', `${s.name} ${s.attendance ? '출석, 불참으로 변경' : '불참, 출석으로 변경'}`);
             attendance.setAttribute('aria-pressed', String(Boolean(s.attendance)));
@@ -182,7 +188,9 @@ export function initClassroomUI({ getState, clearSelection }) {
             const notes=el('div','ui-roster-notes');
             notes.append(memo,warning);
             controls.append(balls,record);
-            info.append(name,notes,controls);
+            const identity=el('div','ui-roster-identity');
+            identity.append(name,notes);
+            info.append(identity,controls);
             row.append(attendance,info,remove); list.append(row);
         }
         if (!list.childElementCount) list.append(el('p', 'ui-empty', students.length ? '조건에 맞는 학생이 없습니다.' : '명단·백업에서 학생 명단을 추가해 주세요.'));
