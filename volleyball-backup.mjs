@@ -13,6 +13,7 @@ export function validateVolleyballMap(map) {
         if (!safeKey(name) || !object(data) || !object(data.skills) || !Array.isArray(data.events)) fail();
         for (const [no, skill] of Object.entries(data.skills)) {
             if (!/^\d+$/.test(no) || !object(skill)) fail();
+            if (skill.passes != null && !integer(skill.passes, 19998)) fail();
             for (const key of ['under', 'over']) if (skill[key] != null && !integer(skill[key])) fail();
         }
         const eventIds = new Set();

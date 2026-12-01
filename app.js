@@ -2,10 +2,10 @@ import { auth, db, provider, firestorePersistenceReady, firestorePersistenceStat
 import { signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { doc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { applyRosterOverrides, buildBalancedTeamPlan, canDesignateCaptain, drawAcrossCycles, enforceCaptainLimits, getCaptainLimit, normalizeClassIdentity, parseRosterTable, parseStructuredJson, sortStudentsForGroupDisplay, sortStudentsForGroupingPriority } from './class-utils.mjs?v=20261122-2';
-import { initClassroomUI } from './mobile-ui.mjs?v=20261122-2';
+import { initClassroomUI } from './mobile-ui.mjs?v=20261201-1';
 let classroomUI = null;
-import { initVolleyball } from './volleyball.mjs?v=20261122-2';
-import { volleyballSettingsRows, readVolleyballSettings, restoreVolleyball } from './volleyball-backup.mjs?v=20261122-2';
+import { initVolleyball } from './volleyball.mjs?v=20261201-1';
+import { volleyballSettingsRows, readVolleyballSettings, restoreVolleyball } from './volleyball-backup.mjs?v=20261201-1';
 let volleyballData = {};
 let volleyballUI = null;
 
@@ -260,8 +260,10 @@ window.selectStamp = function(path) {
     window.closeStampSelectModal();
 };
 
+window.ballIcons = value => '⚽'.repeat(1 + (Number(value) === 2 ? 2 : Number(value) === 1 ? 1 : 0));
 window.getAbilityHTML = function(type, val) {
-    let emoji = type === 'ballSense' ? '⚽' : '⚡';
+    if (type === 'ballSense') return window.ballIcons(val);
+    let emoji = '⚡';
     if (val === '2') return `<div class="emoji-lvl-2"><span>${emoji}</span><span>${emoji}</span></div>`;
     if (val === '1') return `<div class="emoji-lvl-1"><span>${emoji}</span></div>`;
     return `<span class="text-slate-300 text-[10px] font-bold">-</span>`;
@@ -3225,7 +3227,7 @@ window.renderStudentList = function() {
             
             <td class="px-0 py-1 sm:p-2 text-center w-[26px] sm:w-10">
                 <div class="flex flex-col items-center justify-center gap-0.5">
-                    <button onclick="window.cycleStudentAbility(${s.no}, 'ballSense')" class="w-[24px] h-[22px] sm:w-9 sm:h-9 mx-auto rounded transition outline-none ${bsColor} flex items-center justify-center" ${!s.attendance ? 'disabled' : ''}>
+                    <button onclick="window.cycleStudentAbility(${s.no}, 'ballSense')" class="min-w-[24px] h-[22px] px-1 sm:h-9 mx-auto rounded transition outline-none ${bsColor} flex items-center justify-center" ${!s.attendance ? 'disabled' : ''}>
                         ${window.getAbilityHTML('ballSense', s.ballSense)}
                     </button>
                 </div>
@@ -3233,7 +3235,7 @@ window.renderStudentList = function() {
 
             <td class="px-0 py-1 sm:p-2 text-center w-[54px] sm:w-auto">
                 <button onclick="window.manualStudentTimeEdit(${s.no})" class="bg-white border border-slate-200 rounded px-2 py-1 shadow-sm text-[10px] sm:text-[12px] font-mono font-bold hover:bg-blue-50 hover:text-blue-600 transition outline-none ${s.recordMs > 0 ? 'text-slate-700' : 'text-slate-400'}">
-                    ${s.recordMs > 0 ? window.formatTime(s.recordMs) : '기록없음'}
+                    ${s.recordMs > 0 ? (s.recordMs / 1000).toFixed(2) + '초' : '-'}
                 </button>
             </td>
 
@@ -3886,7 +3888,7 @@ window.renderGroups = function() {
             <div id="group-members-${i}" class="p-1 sm:p-3 flex-1 min-h-[80px] flex flex-col gap-1.5 sm:gap-2 items-stretch relative">
                 ${groupStudents.length === 0 ? `<div class="absolute inset-0 flex items-center justify-center text-slate-400 font-bold text-[10px] sm:text-sm pointer-events-none text-center">이동</div>` : ''}
                 ${groupStudents.map(s => {
-                    let bsEmoji = s.ballSense === '2' ? '⚽⚽' : (s.ballSense === '1' ? '⚽' : '-');
+                    let bsEmoji = window.ballIcons(s.ballSense);
                     
                     let rankStr = "";
                     if (s.recordMs > 0 && s.attendance) {
@@ -3947,7 +3949,7 @@ window.renderGroups = function() {
 
                         <div class="group-student-abilities flex items-center justify-center gap-1.5 w-full bg-white/70 rounded px-1 py-0.5 sm:py-1 border border-white/50 mt-0.5 sm:mt-1 shadow-inner flex-wrap">
                             <span class="text-[9px] sm:text-[10px] font-bold text-slate-600 tracking-tighter whitespace-nowrap flex items-center">
-                                <span class="ml-0.5 text-[10px] sm:text-xs">${bsEmoji}</span>
+                                <button type="button" aria-label="볼센스 ${bsEmoji}, 눌러 변경" onclick="event.stopPropagation(); window.cycleStudentAbility(${s.no}, 'ballSense')" ${s.attendance ? '' : 'disabled'}>${bsEmoji}</button>
                             </span>
                             <span class="text-slate-300 text-[10px]">/</span>
                             <div class="flex items-center justify-center gap-0.5">
@@ -3997,7 +3999,7 @@ window.renderGroups = function() {
         <div class="flex flex-wrap gap-2 min-h-[60px] items-start p-2 bg-white/50 rounded-lg border border-slate-200">
             ${unassignedStudents.length === 0 ? `<div class="w-full flex items-center justify-center text-slate-400 font-bold text-xs sm:text-sm py-4 pointer-events-none">모든 학생이 편성되었습니다.</div>` : ''}
             ${unassignedStudents.map(s => {
-                let bsEmoji = s.ballSense === '2' ? '⚽⚽' : (s.ballSense === '1' ? '⚽' : '-');
+                let bsEmoji = window.ballIcons(s.ballSense);
                 let rankStr = "";
                 if (s.recordMs > 0 && s.attendance) {
                     let rank; let rankPrefix = "";
@@ -4052,7 +4054,7 @@ window.renderGroups = function() {
 
                     <div class="group-student-abilities flex items-center justify-center gap-1.5 w-full bg-white/70 rounded px-1 py-0.5 sm:py-1 border border-white/50 mt-0.5 sm:mt-1 shadow-inner flex-wrap">
                         <span class="text-[9px] sm:text-[10px] font-bold text-slate-600 tracking-tighter whitespace-nowrap flex items-center">
-                            <span class="ml-0.5 text-[10px] sm:text-xs">${bsEmoji}</span>
+                            <button type="button" aria-label="볼센스 ${bsEmoji}, 눌러 변경" onclick="event.stopPropagation(); window.cycleStudentAbility(${s.no}, 'ballSense')" ${s.attendance ? '' : 'disabled'}>${bsEmoji}</button>
                         </span>
                         <span class="text-slate-300 text-[10px]">/</span>
                         <div class="flex items-center justify-center gap-0.5">

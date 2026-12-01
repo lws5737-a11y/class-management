@@ -5,30 +5,34 @@ export function parseSets(value) {
     if (a === b || Math.max(a, b) > 9) throw new Error('동점은 입력할 수 없으며 세트 수는 0~9입니다.');
     return [a, b];
 }
+function passCount(skill) {
+    if (!skill) return null;
+    if ('passes' in skill) return skill.passes;
+    if (skill.under == null && skill.over == null) return null;
+    return Number(skill.under || 0) + Number(skill.over || 0);
+}
 export function makeTeams(students, skills, count, gender) {
     if (!Number.isInteger(count) || count < 2 || count > 8 || !['남','여','혼성'].includes(gender)) throw new Error('팀 개수(2~8팀)와 성별을 확인하세요.');
     const pool = students.filter(s => s.attendance && (gender === '혼성' || s.gender === gender));
     if (pool.length < count) throw new Error(`${count}팀을 만들려면 선택한 성별의 참석 학생이 최소 ${count}명 필요합니다.`);
-    const value = (s, key) => Math.max(0, Number(skills[s.no]?.[key]) || 0);
-    const scales = ['under','over'].map(key => Math.max(1, pool.reduce((sum,s) => sum + value(s,key),0) / count));
-    const ability = s => [value(s,'under') / scales[0], value(s,'over') / scales[1]];
-    const teams = Array.from({length:count}, (_,i) => ({id:i+1,name:`${i+1}팀`,members:[],totals:[0,0]}));
-    const score = t => t.totals.reduce((sum,x) => sum+x*x,0);
+    const ability = s => passCount(skills[s.no]) ?? 0;
+    const teams = Array.from({length:count}, (_,i) => ({id:i+1,name:`${i+1}팀`,members:[],total:0}));
+    const score = t => t.total ** 2;
     const buckets = [...new Set(pool.map(s=>s.gender))].map(g=>pool.filter(s=>s.gender===g));
     for (const bucket of buckets) {
-        bucket.sort((a,b) => Math.max(...ability(b))-Math.max(...ability(a)) || a.no-b.no);
+        bucket.sort((a,b) => ability(b)-ability(a) || a.no-b.no);
         for (const student of bucket) {
             const power = ability(student);
             const sameGender = t => t.members.filter(s=>s.gender===student.gender).length;
             const candidates = [...teams].sort((a,b) => sameGender(a)-sameGender(b)
                 || a.members.length-b.members.length
-                || power.reduce((sum,x,k)=>sum+2*x*(a.totals[k]-b.totals[k]),0) || a.id-b.id);
+                || a.total-b.total || a.id-b.id);
             const team = candidates[0];
             team.members.push(student);
-            power.forEach((x,k)=>team.totals[k]+=x);
+            team.total += power;
         }
     }
-    // Same-gender swaps preserve team sizes and gender quotas while balancing each skill separately.
+    // Same-gender swaps preserve team sizes and gender quotas while balancing pass counts.
     for(let pass=0;pass<100;pass++) {
         let best=null, improvement=1e-9;
         for(let i=0;i<count;i++) for(let j=i+1;j<count;j++) {
@@ -36,18 +40,19 @@ export function makeTeams(students, skills, count, gender) {
             for(let x=0;x<a.members.length;x++) for(let y=0;y<b.members.length;y++) {
                 if(a.members[x].gender!==b.members[y].gender)continue;
                 const p=ability(a.members[x]),q=ability(b.members[y]);
-                const after=p.reduce((sum,_,k)=>sum+(a.totals[k]-p[k]+q[k])**2+(b.totals[k]-q[k]+p[k])**2,0);
+                const after=(a.total-p+q)**2+(b.total-q+p)**2;
                 if(before-after>improvement){improvement=before-after;best={a,b,x,y,p,q};}
             }
         }
         if(!best)break;
         const {a,b,x,y,p,q}=best;
         [a.members[x],b.members[y]]=[b.members[y],a.members[x]];
-        p.forEach((_,k)=>{a.totals[k]+=q[k]-p[k];b.totals[k]+=p[k]-q[k];});
+        a.total += q-p;
+        b.total += p-q;
     }
     return teams.map(t=>({id:t.id,name:t.name,
         members:t.members.map(s=>({no:s.no,name:s.name,gender:s.gender})),
-        power:t.members.reduce((sum,s)=>sum+value(s,'under')+value(s,'over'),0)}));
+        power:t.total}));
 }
 
 // Circle-method rounds; each wave uses up to two courts without sharing a team.
@@ -167,8 +172,8 @@ export function initVolleyball({state,save}) {
         panel.replaceChildren(node('h2','빅발리볼'));
         panel.append(node('p','성공 횟수 입력 → 참석 학생 팀 편성 → 대회 생성 → 세트 스코어 기록. 능력은 입력 후 다른 칸을 누르면 저장됩니다.'));
         const skills=node('details');skills.open=!data.events.length;skills.append(node('summary','개인 능력 입력 · 성공 횟수'));
-        const table=node('table'), head=node('tr'), thead=node('thead');['번호','이름','언더핸드','오버핸드'].forEach(v=>head.append(node('th',v)));thead.append(head);table.append(thead);
-        for(const s of students){const row=node('tr');row.append(node('td',s.no),node('td',s.name));for(const key of ['under','over']){const td=node('td'),input=node('input');input.type='number';input.min='0';input.max='9999';input.step='1';input.inputMode='numeric';input.value=data.skills[s.no]?.[key]??'';input.setAttribute('aria-label',`${s.name} ${key==='under'?'언더핸드':'오버핸드'} 성공 횟수`);input.onchange=()=>guard(()=>{if(!input.validity.valid)throw new Error('0~9999의 정수를 입력하세요.');const fresh=structuredClone(state().data);fresh.skills ||= {};fresh.skills[s.no] ||= {};fresh.skills[s.no][key]=input.value===''?null:Number(input.value);save(fresh);});td.append(input);row.append(td);}table.append(row);}
+        const table=node('table'), head=node('tr'), thead=node('thead');['번호','이름','패스 연결 횟수'].forEach(v=>head.append(node('th',v)));thead.append(head);table.append(thead);
+        for(const s of students){const row=node('tr');row.append(node('td',s.no),node('td',s.name));const td=node('td'),input=node('input');input.type='number';input.min='0';input.max='19998';input.step='1';input.inputMode='numeric';input.value=passCount(data.skills[s.no])??'';input.setAttribute('aria-label',`${s.name} 패스 연결 횟수`);input.onchange=()=>guard(()=>{if(!input.validity.valid)throw new Error('0~19998의 정수를 입력하세요.');const fresh=structuredClone(state().data);fresh.skills ||= {};fresh.skills[s.no] ||= {};fresh.skills[s.no].passes=input.value===''?null:Number(input.value);save(fresh);});td.append(input);row.append(td);table.append(row);}
         const scroll=node('div',undefined,'vb-scroll');scroll.append(table);skills.append(scroll,btn('능력표 인쇄',()=>{const copy=table.cloneNode(true);copy.querySelectorAll('input').forEach(i=>i.replaceWith(document.createTextNode(i.value)));print('빅발리볼 능력표',copy);}));panel.append(skills);
         const setup=node('div',undefined,'vb-card');setup.append(node('h3','새 대회 만들기'));
         const title=node('input');title.placeholder='대회 이름';title.value=`빅발리볼 ${new Date().toLocaleDateString('ko-KR')}`;title.setAttribute('aria-label','대회 이름');

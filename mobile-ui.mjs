@@ -127,9 +127,9 @@ export function initClassroomUI({ getState, clearSelection }) {
         const g = s[`group_${currentGroupMode}`];
         const body = sheet(`${s.no}번 ${s.name}`, `${s.gender} · ${g ? g + '모둠' : '미편성'} · ${s.attendance ? '참석' : '불참'}`);
         body.append(button('모둠 이동 / 자리 교환', () => openMove(no), 'ui-primary'));
-        body.append(button(`볼센스 ${s.ballSense || 0}단계 · 눌러 변경`, () => act(no, () => window.cycleStudentAbility(no, 'ballSense'))));
+        body.append(button(window.ballIcons(s.ballSense), () => act(no, () => window.cycleStudentAbility(no, 'ballSense'))));
         body.lastChild.disabled = !s.attendance;
-        body.append(button(`순발력 ${s.recordMs > 0 ? (s.recordMs / 1000).toFixed(2) + '초' : '미측정'} · 수정`, () => act(no, () => window.manualStudentTimeEdit(no))));
+        body.append(button(`${s.recordMs > 0 ? (s.recordMs / 1000).toFixed(2) + '초' : '-'} · 수정`, () => act(no, () => window.manualStudentTimeEdit(no))));
         body.append(button(s.memo ? '학생 메모 보기 / 수정' : '학생 메모 남기기', () => act(no, () => window.openMemoModal(no))));
         body.append(button(s[`captain_${currentGroupMode}`] ? '체육부장 해제' : '체육부장 지정', () => act(no, () => window.toggleCaptain(no))));
         body.append(button('경고 카드 변경', () => act(no, () => window.cyclePenaltyCard(no))));
@@ -156,11 +156,16 @@ export function initClassroomUI({ getState, clearSelection }) {
             name.append(el('strong', '', `${s.no}. ${s.name}`));
             const group = s[`group_${currentGroupMode}`];
             name.append(el('span', '', `${s.gender} · ${group ? group + '모둠' : '미편성'}${s[`captain_${currentGroupMode}`] ? ' · 체육부장' : ''}${s.memo ? ' · 메모' : ''}${s.selected ? ' · 선택됨' : ''}`));
-            name.append(el('span', 'ui-student-record', `볼센스 ${s.ballSense || 0} · 순발력 ${s.recordMs > 0 ? (s.recordMs / 1000).toFixed(2) + '초' : '미측정'}`));
+            const info = el('div', '');
+            const balls = button(window.ballIcons(s.ballSense), () => window.cycleStudentAbility(s.no, 'ballSense'));
+            balls.disabled = !s.attendance;
+            balls.setAttribute('aria-label', `${s.name} 볼센스 ${balls.textContent}, 눌러 변경`);
+            const record = el('span', 'ui-student-record', s.recordMs > 0 ? (s.recordMs / 1000).toFixed(2) + '초' : '-');
+            info.append(name, balls, record);
             const details = button('•••', () => openStudent(s.no), 'ui-student-more');
             details.dataset.focusKey = `details-${s.no}`;
             details.setAttribute('aria-label', `${s.name} 기록·메모·모둠 관리`);
-            row.append(attendance, name, details); list.append(row);
+            row.append(attendance, info, details); list.append(row);
         }
         if (!list.childElementCount) list.append(el('p', 'ui-empty', students.length ? '조건에 맞는 학생이 없습니다.' : '명단·백업에서 학생 명단을 추가해 주세요.'));
         if (activeKey) [...list.querySelectorAll('[data-focus-key]')].find(b => b.dataset.focusKey === activeKey)?.focus({ preventScroll: true });
