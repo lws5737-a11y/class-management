@@ -1,7 +1,7 @@
 import { auth, db, provider, firestorePersistenceReady, firestorePersistenceState } from './firebase-config.js';
 import { signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { doc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-import { applyRosterOverrides, buildBalancedTeamPlan, canDesignateCaptain, drawAcrossCycles, enforceCaptainLimits, getCaptainLimit, normalizeClassIdentity, parseRosterTable, parseStructuredJson, sortStudentsForGroupDisplay, sortStudentsForGroupingPriority } from './class-utils.mjs?v=20261201-6';
+import { applyRosterOverrides, buildBalancedTeamPlan, canDesignateCaptain, drawAcrossCycles, enforceCaptainLimits, getCaptainLimit, normalizeClassIdentity, parseRosterTable, parseStructuredJson, sortStudentsForGroupDisplay, sortStudentsForGroupingPriority } from './class-utils.mjs?v=20261202-1';
 import { initClassroomUI } from './mobile-ui.mjs?v=20261201-6';
 let classroomUI = null;
 import { initVolleyball } from './volleyball.mjs?v=20261201-6';
@@ -3064,7 +3064,7 @@ window.toggleCaptain = function(studentNo) {
         if (isTurningOn) {
             const eligibility = canDesignateCaptain(classData[currentClass], student, currentGroupMode);
             if (!eligibility.allowed) {
-                const message = currentGroupMode === 'gender'
+                const message = eligibility.reason === 'group-limit' ? '이 모둠에는 이미 체육부장이 있습니다.' : currentGroupMode === 'gender'
                     ? '동성 4팀 체육부장은 남학생 2명, 여학생 2명까지 지정할 수 있습니다.'
                     : `이 편성에서는 체육부장을 최대 <b>${getCaptainLimit(currentGroupMode)}명</b>까지 지정할 수 있습니다.`;
                 window.showModal('체육부장 지정', message);
@@ -3769,20 +3769,26 @@ window.drawFromEachGroup = function() {
     }
 };
 
+function renderGroupAbilities(s) {
+    const count = Number(s.ballSense) === 2 ? 3 : Number(s.ballSense) === 1 ? 2 : 1;
+    const time = s.recordMs > 0 ? (s.recordMs / 1000).toFixed(2) : '—';
+    return `<div class="group-student-abilities">
+        <button type="button" class="ui-roster-icon ui-roster-balls" aria-label="${escapeHTML(s.name)} 볼센스 공 ${count}개, 눌러 변경" onclick="event.stopPropagation(); window.cycleStudentAbility(${s.no}, 'ballSense')" ${s.attendance ? '' : 'disabled'}>
+            <span class="ui-ball-stack balls-${count}" aria-hidden="true">${'<span>⚽</span>'.repeat(count)}</span>
+        </button>
+        <button type="button" class="ui-roster-record" aria-label="${escapeHTML(s.name)} 순발력 기록 수정" onclick="event.stopPropagation(); window.manualStudentTimeEdit(${s.no})">⚡${time}</button>
+    </div>`;
+}
+
 function renderPenaltyIndicator(student) {
     const level = normalizePenaltyCardState(student);
     const labels = ['경고 없음', '입경고', '옐로카드', '레드카드'];
-    const cardStyle = [
-        'bg-slate-100 border-slate-300 text-slate-400',
-        'bg-amber-500 border-amber-700 text-white shadow-sm',
-        'bg-yellow-400 border-yellow-600 text-yellow-950 shadow-sm',
-        'bg-red-500 border-red-700 text-white shadow-sm'
-    ][level];
+    const cardStyle = level >= 3 ? 'is-red' : level === 2 ? 'is-yellow' : 'is-empty';
     return `
-        <button type="button" data-penalty-level="${level}" class="shrink-0 w-5 h-6 sm:w-6 sm:h-7 rounded-[3px] border-2 ${cardStyle} flex items-center justify-center text-[11px] sm:text-xs font-black leading-none hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        <button type="button" data-penalty-level="${level}" class="ui-roster-icon ui-roster-warning ${cardStyle}"
                 onclick="event.stopPropagation(); window.cyclePenaltyCard(${student.no})"
                 title="옐로카드 → 레드카드 → 해제" aria-label="${escapeHTML(student.name)} 카드: 현재 ${labels[level]}. ${level < 2 ? '옐로카드 부여' : level === 2 ? '레드카드 부여' : '카드 해제'}">
-            <span aria-hidden="true">▯</span>
+            <span class="ui-warning-card" aria-hidden="true"></span>
         </button>`;
 }
 
@@ -3818,9 +3824,6 @@ window.renderGroups = function() {
     const students = classData[currentClass];
     
     const presentStudents = students.filter(s => s.attendance);
-    let validRecordsAll = presentStudents.filter(s => s.recordMs > 0).map(s => s.recordMs).sort((a,b) => a - b);
-    let validRecordsMale = presentStudents.filter(s => s.gender === '남' && s.recordMs > 0).map(s => s.recordMs).sort((a,b) => a - b);
-    let validRecordsFemale = presentStudents.filter(s => s.gender === '여' && s.recordMs > 0).map(s => s.recordMs).sort((a,b) => a - b);
     const captainKey = `captain_${currentGroupMode}`;
 
     const colors = [
@@ -3889,17 +3892,6 @@ window.renderGroups = function() {
             <div id="group-members-${i}" class="p-1 sm:p-3 flex-1 min-h-[80px] flex flex-col gap-1.5 sm:gap-2 items-stretch relative">
                 ${groupStudents.length === 0 ? `<div class="absolute inset-0 flex items-center justify-center text-slate-400 font-bold text-[10px] sm:text-sm pointer-events-none text-center">이동</div>` : ''}
                 ${groupStudents.map(s => {
-                    let bsEmoji = window.ballIcons(s.ballSense);
-                    
-                    let rankStr = "";
-                    if (s.recordMs > 0 && s.attendance) {
-                        let rank; let rankPrefix = "";
-                        rank = (s.gender === '남' ? validRecordsMale : validRecordsFemale).indexOf(s.recordMs) + 1;
-                        rankPrefix = s.gender;
-                        rankStr = `<span class="text-blue-600 font-black text-[9px] sm:text-[10px] leading-tight">(${rankPrefix}${rank}위)</span>`;
-                    }
-                    
-                    let recText = s.recordMs > 0 ? (s.recordMs / 1000).toFixed(2) + "초" : '-';
                     
                     let isCaptain = s[`captain_${currentGroupMode}`];
                     let badgeColor = '';
@@ -3948,16 +3940,7 @@ window.renderGroups = function() {
                             <div class="group-name-card"><span class="font-black text-sm sm:text-base leading-tight whitespace-normal break-words min-w-0 text-center ${!s.attendance ? 'line-through opacity-60' : ''}">${escapeHTML(s.name)}</span>${penaltyCardsHtml}</div>${captainBtnHtml}
                         </div>
 
-                        <div class="group-student-abilities flex items-center justify-center gap-1.5 w-full bg-white/70 rounded px-1 py-0.5 sm:py-1 border border-white/50 mt-0.5 sm:mt-1 shadow-inner flex-wrap">
-                            <span class="text-[9px] sm:text-[10px] font-bold text-slate-600 tracking-tighter whitespace-nowrap flex items-center">
-                                <button type="button" aria-label="볼센스 ${bsEmoji}, 눌러 변경" onclick="event.stopPropagation(); window.cycleStudentAbility(${s.no}, 'ballSense')" ${s.attendance ? '' : 'disabled'}>${bsEmoji}</button>
-                            </span>
-                            <span class="text-slate-300 text-[10px]">/</span>
-                            <div class="flex items-center justify-center gap-0.5">
-                                <span class="text-[9px] sm:text-[10px] font-mono font-bold text-slate-700 tracking-tighter whitespace-nowrap">${recText}</span>
-                                ${rankStr}
-                            </div>
-                        </div>
+                        ${renderGroupAbilities(s)}
                     </div>
                     `;
                 }).join('')}
@@ -3986,16 +3969,6 @@ window.renderGroups = function() {
         <div class="flex flex-wrap gap-2 min-h-[60px] items-start p-2 bg-white/50 rounded-lg border border-slate-200">
             ${unassignedStudents.length === 0 ? `<div class="w-full flex items-center justify-center text-slate-400 font-bold text-xs sm:text-sm py-4 pointer-events-none">모든 학생이 편성되었습니다.</div>` : ''}
             ${unassignedStudents.map(s => {
-                let bsEmoji = window.ballIcons(s.ballSense);
-                let rankStr = "";
-                if (s.recordMs > 0 && s.attendance) {
-                    let rank; let rankPrefix = "";
-                    rank = (s.gender === '남' ? validRecordsMale : validRecordsFemale).indexOf(s.recordMs) + 1;
-                        rankPrefix = s.gender;
-                    rankStr = `<span class="text-blue-600 font-black text-[9px] sm:text-[10px] leading-tight">(${rankPrefix}${rank}위)</span>`;
-                }
-                
-                let recText = s.recordMs > 0 ? (s.recordMs / 1000).toFixed(2) + "초" : '-';
                 let badgeColor = '';
                 
                 if (!s.attendance) {
@@ -4039,16 +4012,7 @@ window.renderGroups = function() {
                         <div class="group-name-card"><span class="font-black text-sm sm:text-base leading-tight whitespace-normal break-words min-w-0 text-center ${!s.attendance ? 'line-through opacity-60' : ''}">${escapeHTML(s.name)}</span>${penaltyCardsHtml}</div>${captainBtnHtml}
                     </div>
 
-                    <div class="group-student-abilities flex items-center justify-center gap-1.5 w-full bg-white/70 rounded px-1 py-0.5 sm:py-1 border border-white/50 mt-0.5 sm:mt-1 shadow-inner flex-wrap">
-                        <span class="text-[9px] sm:text-[10px] font-bold text-slate-600 tracking-tighter whitespace-nowrap flex items-center">
-                            <button type="button" aria-label="볼센스 ${bsEmoji}, 눌러 변경" onclick="event.stopPropagation(); window.cycleStudentAbility(${s.no}, 'ballSense')" ${s.attendance ? '' : 'disabled'}>${bsEmoji}</button>
-                        </span>
-                        <span class="text-slate-300 text-[10px]">/</span>
-                        <div class="flex items-center justify-center gap-0.5">
-                            <span class="text-[9px] sm:text-[10px] font-mono font-bold text-slate-700 tracking-tighter whitespace-nowrap">${recText}</span>
-                            ${rankStr}
-                        </div>
-                    </div>
+                    ${renderGroupAbilities(s)}
                 </div>
                 `;
             }).join('')}

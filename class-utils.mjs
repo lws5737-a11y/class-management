@@ -242,6 +242,11 @@ export function canDesignateCaptain(students, student, mode) {
     if (!student?.attendance) return { allowed: false, reason: 'absent' };
     const captainKey = `captain_${mode}`;
     if (student[captainKey]) return { allowed: true, reason: 'already-captain' };
+    const groupKey = `group_${mode}`;
+    const group = Number(student[groupKey]);
+    if (group > 0 && students.some(other => other.attendance && other[captainKey] && Number(other[groupKey]) === group)) {
+        return { allowed: false, reason: 'group-limit' };
+    }
 
     if (mode === 'gender') {
         if (!['남', '여'].includes(student.gender)) return { allowed: false, reason: 'gender-required' };
@@ -255,6 +260,7 @@ export function canDesignateCaptain(students, student, mode) {
 
 export function enforceCaptainLimits(students, mode) {
     const captainKey = `captain_${mode}`;
+    const occupied = new Set();
     let totalCount = 0;
     const genderCounts = { 남: 0, 여: 0 };
 
@@ -264,18 +270,25 @@ export function enforceCaptainLimits(students, mode) {
             return;
         }
         if (!student[captainKey]) return;
+        const group = Number(student[`group_${mode}`]);
+        if (group > 0 && occupied.has(group)) {
+            student[captainKey] = false;
+            return;
+        }
 
         if (mode === 'gender') {
             if (!['남', '여'].includes(student.gender) || genderCounts[student.gender] >= 2) {
                 student[captainKey] = false;
                 return;
             }
+            if (group > 0) occupied.add(group);
             genderCounts[student.gender]++;
             return;
         }
 
         totalCount++;
         if (totalCount > getCaptainLimit(mode)) student[captainKey] = false;
+        else if (group > 0) occupied.add(group);
     });
 }
 
