@@ -17,38 +17,29 @@ export function makeTeams(students, skills, count, gender) {
     if (pool.length < count) throw new Error(`${count}팀을 만들려면 선택한 성별의 참석 학생이 최소 ${count}명 필요합니다.`);
     const ability = s => passCount(skills[s.no]) ?? 0;
     const teams = Array.from({length:count}, (_,i) => ({id:i+1,name:`${i+1}팀`,members:[],total:0}));
-    const score = t => t.total ** 2;
-    const buckets = [...new Set(pool.map(s=>s.gender))].map(g=>pool.filter(s=>s.gender===g));
-    for (const bucket of buckets) {
-        bucket.sort((a,b) => ability(b)-ability(a) || a.no-b.no);
-        for (const student of bucket) {
-            const power = ability(student);
-            const sameGender = t => t.members.filter(s=>s.gender===student.gender).length;
-            const candidates = [...teams].sort((a,b) => sameGender(a)-sameGender(b)
-                || a.members.length-b.members.length
-                || a.total-b.total || a.id-b.id);
-            const team = candidates[0];
-            team.members.push(student);
-            team.total += power;
-        }
-    }
-    // Same-gender swaps preserve team sizes and gender quotas while balancing pass counts.
-    for(let pass=0;pass<100;pass++) {
-        let best=null, improvement=1e-9;
-        for(let i=0;i<count;i++) for(let j=i+1;j<count;j++) {
-            const a=teams[i],b=teams[j],before=score(a)+score(b);
-            for(let x=0;x<a.members.length;x++) for(let y=0;y<b.members.length;y++) {
-                if(a.members[x].gender!==b.members[y].gender)continue;
-                const p=ability(a.members[x]),q=ability(b.members[y]);
-                const after=(a.total-p+q)**2+(b.total-q+p)**2;
-                if(before-after>improvement){improvement=before-after;best={a,b,x,y,p,q};}
+    // Deal each consecutive block of same-gender ranks to distinct teams.
+    const ranked = [...pool].sort((a,b) => ability(b)-ability(a) || a.no-b.no);
+    const bandOf = new Map(ranked.map((student,index) => [student, Math.floor(index/count)]));
+    const bandCounts = teams.map(() => new Map());
+    const genders = new Set(['남','여', ...pool.map(student => student.gender)]);
+    for (const group of genders) {
+        const students = ranked.filter(student => student.gender === group);
+        for (let start=0; start<students.length; start+=count) {
+            const available = [...teams];
+            const partial = students.length-start < count;
+            for (const student of students.slice(start,start+count)) {
+                const band = bandOf.get(student);
+                const inBand = team => bandCounts[team.id-1].get(band) || 0;
+                available.sort((a,b) =>
+                    (partial ? a.members.length-b.members.length : 0)
+                    || inBand(a)-inBand(b)
+                    || (start/count % 2 ? b.id-a.id : a.id-b.id));
+                const team = available.shift();
+                bandCounts[team.id-1].set(band,inBand(team)+1);
+                team.members.push(student);
+                team.total += ability(student);
             }
         }
-        if(!best)break;
-        const {a,b,x,y,p,q}=best;
-        [a.members[x],b.members[y]]=[b.members[y],a.members[x]];
-        a.total += q-p;
-        b.total += p-q;
     }
     return teams.map(t=>({id:t.id,name:t.name,
         members:t.members.map(s=>({no:s.no,name:s.name,gender:s.gender})),

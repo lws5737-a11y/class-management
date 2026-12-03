@@ -4,7 +4,7 @@ import { doc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/fire
 import { applyRosterOverrides, buildBalancedTeamPlan, canDesignateCaptain, drawAcrossCycles, enforceCaptainLimits, getCaptainLimit, normalizeClassIdentity, parseRosterTable, parseStructuredJson, sortStudentsForGroupDisplay, sortStudentsForGroupingPriority } from './class-utils.mjs?v=20261202-1';
 import { initClassroomUI } from './mobile-ui.mjs?v=20261201-6';
 let classroomUI = null;
-import { initVolleyball } from './volleyball.mjs?v=20261203-1';
+import { initVolleyball } from './volleyball.mjs?v=20261203-2';
 import { volleyballSettingsRows, readVolleyballSettings, restoreVolleyball } from './volleyball-backup.mjs?v=20261201-6';
 let volleyballData = {};
 let volleyballUI = null;
