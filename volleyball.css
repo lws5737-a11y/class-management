@@ -67,3 +67,14 @@
     #vb-print-area .vb-team-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
     #vb-print-area .vb-courts { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+.vb .vb-scroll td button[aria-pressed="true"] {
+    background-color: #047857;
+    border-color: #065f46;
+    color: white;
+}
+.vb .vb-scroll td button[aria-pressed="false"] {
+    background-color: #b91c1c;
+    border-color: #991b1b;
+    color: white;
+}
