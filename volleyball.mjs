@@ -140,7 +140,7 @@ function eventBracket(event) {
         : seededBracket(event.teams, event.scores);
 }
 
-export function initVolleyball({state,save}) {
+export function initVolleyball({state,save,toggleAttendance}) {
     const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
     const btn=(text,fn)=>{const b=node('button',text,'ui-secondary');b.type='button';b.onclick=fn;return b;};
     const panel=node('section',undefined,'hidden vb');panel.id='volleyball-section';document.getElementById('main-container').append(panel);
@@ -171,10 +171,25 @@ export function initVolleyball({state,save}) {
         refreshPending=false;
         panel.replaceChildren(node('h2','빅발리볼'));
         panel.append(node('p','성공 횟수 입력 → 참석 학생 팀 편성 → 대회 생성 → 세트 스코어 기록. 능력은 입력 후 다른 칸을 누르면 저장됩니다.'));
-        const skills=node('details');skills.open=!data.events.length;skills.append(node('summary','개인 능력 입력 · 성공 횟수'));
-        const table=node('table'), head=node('tr'), thead=node('thead');['번호','이름','패스 연결 횟수'].forEach(v=>head.append(node('th',v)));thead.append(head);table.append(thead);
-        for(const s of students){const row=node('tr');row.append(node('td',s.no),node('td',s.name));const td=node('td'),input=node('input');input.type='number';input.min='0';input.max='19998';input.step='1';input.inputMode='numeric';input.value=passCount(data.skills[s.no])??'';input.setAttribute('aria-label',`${s.name} 패스 연결 횟수`);input.onchange=()=>guard(()=>{if(!input.validity.valid)throw new Error('0~19998의 정수를 입력하세요.');const fresh=structuredClone(state().data);fresh.skills ||= {};fresh.skills[s.no] ||= {};fresh.skills[s.no].passes=input.value===''?null:Number(input.value);save(fresh);});td.append(input);row.append(td);table.append(row);}
-        const scroll=node('div',undefined,'vb-scroll');scroll.append(table);skills.append(scroll,btn('능력표 인쇄',()=>{const copy=table.cloneNode(true);copy.querySelectorAll('input').forEach(i=>i.replaceWith(document.createTextNode(i.value)));print('빅발리볼 능력표',copy);}));panel.append(skills);
+        const skills=node('details');skills.open=!data.events.length;skills.append(node('summary','학생 명단 · 참석 여부 · 패스 연결 횟수'));
+        const table=node('table'), head=node('tr'), thead=node('thead');['번호','이름','참석 여부','패스 연결 횟수'].forEach(v=>head.append(node('th',v)));thead.append(head);table.append(thead);
+        for(const s of students){
+            const row=node('tr');
+            const status=node('td');
+            const attendance=btn('',()=>{
+                toggleAttendance(s.no);
+                displayAttendance();
+            });
+            function displayAttendance() {
+                attendance.textContent=s.attendance?'참석':'불참';
+                attendance.setAttribute('aria-pressed',String(Boolean(s.attendance)));
+                attendance.setAttribute('aria-label',`${s.name} 참석 여부`);
+            }
+            displayAttendance();
+            status.append(attendance);
+            row.append(node('td',s.no),node('td',s.name),status);
+            const td=node('td'),input=node('input');input.type='number';input.min='0';input.max='19998';input.step='1';input.inputMode='numeric';input.value=passCount(data.skills[s.no])??'';input.setAttribute('aria-label',`${s.name} 패스 연결 횟수`);input.onchange=()=>guard(()=>{if(!input.validity.valid)throw new Error('0~19998의 정수를 입력하세요.');const fresh=structuredClone(state().data);fresh.skills ||= {};fresh.skills[s.no] ||= {};fresh.skills[s.no].passes=input.value===''?null:Number(input.value);save(fresh);});td.append(input);row.append(td);table.append(row);}
+        const scroll=node('div',undefined,'vb-scroll');scroll.append(table);skills.append(scroll,btn('능력표 인쇄',()=>{const copy=table.cloneNode(true);copy.querySelectorAll('tr').forEach(row=>row.cells[2].remove());copy.querySelectorAll('input').forEach(i=>i.replaceWith(document.createTextNode(i.value)));print('빅발리볼 능력표',copy);}));panel.append(skills);
         const setup=node('div',undefined,'vb-card');setup.append(node('h3','새 대회 만들기'));
         const title=node('input');title.placeholder='대회 이름';title.value=`빅발리볼 ${new Date().toLocaleDateString('ko-KR')}`;title.setAttribute('aria-label','대회 이름');
         const select=(values,label)=>{const s=node('select');s.setAttribute('aria-label',label);values.forEach(v=>{const o=node('option',v);o.value=v;s.append(o);});return s;};
