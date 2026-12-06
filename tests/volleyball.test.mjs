@@ -2,6 +2,31 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {makeTeams,makeLeague,standings,bracket,parseSets} from '../volleyball.mjs';
 import {volleyballSettingsRows,readVolleyballSettings,restoreVolleyball} from '../volleyball-backup.mjs';
+import {splitDivisions,buildDivisionTeams} from '../volleyball-divisions.mjs';
+
+test('division ranks each gender, balances odd counts, and excludes missing measurements',()=>{
+ const students=Array.from({length:28},(_,i)=>({no:i+1,name:`학생${i+1}`,gender:i%2?'여':'남',attendance:true}));
+ const skills=Object.fromEntries(students.map(s=>[s.no,{passes:28-s.no}]));
+ const split=splitDivisions(students,skills,'혼성');
+ assert.equal(Object.values(split).filter(d=>d===0).length,14);
+ for(const g of ['남','여']){
+   const ranked=students.filter(s=>s.gender===g);
+   assert.ok(ranked.slice(0,7).every(s=>split[s.no]===0));
+   assert.ok(ranked.slice(7).every(s=>split[s.no]===1));
+ }
+ const teams=buildDivisionTeams(students,skills,split,[2,2],'혼성',makeTeams);
+ const events=teams.map((t,i)=>({id:`division-${i}`,name:`리그${i}`,mode:'토너먼트전',teams:t,matches:makeLeague(t),scores:{}}));
+ const map={'4-1':{skills,events}};
+ assert.deepEqual(readVolleyballSettings(volleyballSettingsRows(map,['4-1'])),map);
+ delete skills[1];skills[2].passes=null;
+ const missing=splitDivisions(students,skills,'혼성');
+ assert.equal(missing[1],null);assert.equal(missing[2],null);
+ assert.throws(()=>buildDivisionTeams(students,skills,missing,[2,2],'혼성',makeTeams),/미측정/);
+ const odd=splitDivisions(students.slice(0,26),skills,'혼성');
+ assert.ok(Math.abs(Object.values(odd).filter(d=>d===0).length-Object.values(odd).filter(d=>d===1).length)<=1);
+ const male=splitDivisions(students,skills,'남');
+ assert.equal(Object.keys(male).length,14);
+});
 
 const demo = {skills:{1:{under:0,over:12}},events:[{id:'cup',name:'테스트 대회',mode:'리그전',teams:[{id:1,name:'1팀',members:[{no:1,name:'가상학생'}]},{id:2,name:'2팀',members:[{no:2,name:'가상학생2'}]}],matches:[{a:1,b:2,score:'3:1'}],scores:{}}]};
 test('volleyball backup round-trip and class/all restore isolation',()=>{

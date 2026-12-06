@@ -1,3 +1,4 @@
+import { createDivisionEditor } from './volleyball-divisions.mjs?v=20261206-1';
 export function parseSets(value) {
     const m = String(value).trim().match(/^(\d+)\s*:\s*(\d+)$/);
     if (!m) throw new Error('세트 스코어를 3:1처럼 입력하세요.');
@@ -137,7 +138,7 @@ export function initVolleyball({state,save,toggleAttendance}) {
     const panel=node('section',undefined,'hidden vb');panel.id='volleyball-section';document.getElementById('main-container').append(panel);
     const tab=btn('빅발리볼',()=>window.showTab('volleyball'));tab.id='tab-volleyball';document.getElementById('tab-stamp').after(tab);
     const icon = node('span','◉','ui-nav-icon'); icon.setAttribute('aria-hidden','true'); tab.prepend(icon);
-    const stylesheet = node('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = './volleyball.css?v=20261118-4'; document.head.append(stylesheet);
+    const stylesheet = node('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = './volleyball.css?v=20261206-1'; document.head.append(stylesheet);
     let activeEvent='',activeClass='';
     let refreshPending = false;
     const scoreDrafts = new Map();
@@ -155,6 +156,8 @@ export function initVolleyball({state,save,toggleAttendance}) {
         area.append(node('h2',`${state().className} · ${title}`),content.cloneNode(true));document.body.append(area);document.body.classList.add('vb-print');window.print();
     }
     window.addEventListener('afterprint',()=>{document.body.classList.remove('vb-print');document.getElementById('vb-print-area')?.remove();});
+    const divisionEditor=createDivisionEditor({state,makeTeams,makeLeague,commit,onCreated:id=>{activeEvent=id;}});
+    const formationModes=new Map();
     function render(){
         const {className,students}=state();if(!className)return;
         const data=structuredClone(state().data);data.skills ||= {};data.events ||= [];
@@ -188,7 +191,13 @@ export function initVolleyball({state,save,toggleAttendance}) {
         [...teamCount.options].forEach(option => { option.textContent = `${option.value}팀`; });
         teamCount.value = '4';
         setup.append(title,controls,node('p','선택한 팀 개수에 맞춰 참석 학생 전원을 편성합니다. 팀별 인원과 성별 인원 차이를 1명 이내로 맞추고, 언더핸드·오버핸드 능력을 각각 고려합니다. 미입력 능력은 0으로 계산합니다. 팀은 생성 당시 명단으로 보관됩니다.'));
-        setup.append(btn('균형 팀 편성 및 대진표 생성',()=>guard(()=>{const fresh=structuredClone(state().data);fresh.events ||= [];fresh.skills ||= {};const teams=makeTeams(state().students,fresh.skills,Number(teamCount.value),gender.value);const event={id:crypto.randomUUID(),name:title.value.trim()||'빅발리볼',createdAt:new Date().toISOString(),mode:mode.value,teams,bracketVersion:2,matches:makeLeague(teams),scores:{}};fresh.events.push(event);activeEvent=event.id;commit(fresh);})));panel.append(setup);
+        const balanced=btn('균형 팀 편성 및 대진표 생성',()=>guard(()=>{const fresh=structuredClone(state().data);fresh.events ||= [];fresh.skills ||= {};const teams=makeTeams(state().students,fresh.skills,Number(teamCount.value),gender.value);const event={id:crypto.randomUUID(),name:title.value.trim()||'빅발리볼',createdAt:new Date().toISOString(),mode:mode.value,teams,bracketVersion:2,matches:makeLeague(teams),scores:{}};fresh.events.push(event);activeEvent=event.id;commit(fresh);}));
+        const formation=select(['균형 팀 편성','실력별 리그 편성'],'편성 방식');formation.value=formationModes.get(className)||'균형 팀 편성';
+        setup.querySelector('h3').after(formation);
+        const divisions=node('div');divisionEditor(divisions,{title,gender,mode});
+        const toggleFormation=()=>{const divided=formation.value==='실력별 리그 편성';formationModes.set(className,formation.value);balanced.hidden=divided;teamCount.hidden=divided;divisions.hidden=!divided;};
+        formation.onchange=toggleFormation;toggleFormation();
+        setup.append(balanced,divisions);panel.append(setup);
         if(!data.events.length)return;
         const chooser=select([], '대회 선택');data.events.slice().reverse().forEach(e=>{const o=node('option',`${e.name} · ${e.mode}`);o.value=e.id;chooser.append(o);});if(!data.events.some(e=>e.id===activeEvent))activeEvent=data.events.at(-1).id;chooser.value=activeEvent;chooser.onchange=()=>{activeEvent=chooser.value;render();};panel.append(chooser);
         const event=data.events.find(e=>e.id===activeEvent), content=node('div');content.append(node('h3',`${event.name} · ${event.mode}`));
