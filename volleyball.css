@@ -78,3 +78,10 @@
     border-color: #991b1b;
     color: white;
 }
+.vb-division-editor .vb-tools input { flex: 1; min-width: 100px; width: 120px; }
+.vb-division-students { display: grid; gap: 6px; margin: 12px 0; }
+.vb-division-student { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }
+.vb-division-student span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.vb-division-student select { max-width: 55%; font-size: 12px; }
+.vb-division-editor > button { margin: 8px 4px 8px 0; }
+.vb [hidden] { display: none !important; }

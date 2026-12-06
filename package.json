@@ -4,7 +4,8 @@
   "scripts": {
     "test": "node --test tests/class-utils.test.mjs tests/mobile-ui.test.mjs tests/volleyball.test.mjs && node tests/static-check.mjs",
     "test:ui": "node tests/mobile-browser.mjs",
-    "test:volleyball-ui": "node tests/volleyball-browser.mjs"
+    "test:volleyball-ui": "node tests/volleyball-browser.mjs",
+    "test:divisions-ui": "node tests/divisions-browser.mjs"
   }
 }
 
