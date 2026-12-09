@@ -1,5 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {changeTeamMember} from '../volleyball-members.mjs';
+test('member moves append, swaps preserve slots, and empty teams are rejected',()=>{
+ const event={teams:[{id:1,members:[{no:1},{no:2}]},{id:2,members:[{no:3},{no:4}]}]};
+ const moved=changeTeamMember(event,1,2);
+ assert.deepEqual(moved.teams[1].members.map(s=>s.no),[3,4,1]);
+ assert.deepEqual(event.teams[0].members.map(s=>s.no),[1,2]);
+ const swapped=changeTeamMember(event,1,2,4);
+ assert.deepEqual(swapped.teams.map(t=>t.members.map(s=>s.no)),[[4,2],[3,1]]);
+ assert.throws(()=>changeTeamMember(moved,2,2),/최소 한 명/);
+});
 import {makeTeams,makeLeague,standings,bracket,parseSets} from '../volleyball.mjs';
 import {volleyballSettingsRows,readVolleyballSettings,restoreVolleyball} from '../volleyball-backup.mjs';
 import {splitDivisions,buildDivisionTeams} from '../volleyball-divisions.mjs';
