@@ -1,4 +1,4 @@
-import { createDivisionEditor } from './volleyball-divisions.mjs?v=20261206-1';
+import { competitionGenders, createDivisionEditor } from './volleyball-divisions.mjs?v=20261209-1';
 export function parseSets(value) {
     const m = String(value).trim().match(/^(\d+)\s*:\s*(\d+)$/);
     if (!m) throw new Error('세트 스코어를 3:1처럼 입력하세요.');
@@ -187,14 +187,21 @@ export function initVolleyball({state,save,toggleAttendance}) {
         const setup=node('div',undefined,'vb-card');setup.append(node('h3','새 대회 만들기'));
         const title=node('input');title.placeholder='대회 이름';title.value=`빅발리볼 ${new Date().toLocaleDateString('ko-KR')}`;title.setAttribute('aria-label','대회 이름');
         const select=(values,label)=>{const s=node('select');s.setAttribute('aria-label',label);values.forEach(v=>{const o=node('option',v);o.value=v;s.append(o);});return s;};
-        const teamCount=select([2,3,4,5,6,7,8],'팀 개수'),gender=select(['혼성','남','여'],'성별'),mode=select(['리그전','토너먼트전'],'경기 방식');const controls=node('div',undefined,'vb-tools');controls.append(teamCount,gender,mode);
-        [...teamCount.options].forEach(option => { option.textContent = `${option.value}팀`; });
+        const teamCount=select([2,3,4,5,6,7,8],'팀 개수'),gender=select(['혼성','동성'],'팀 성별 구성'),mode=select(['리그전','토너먼트전'],'경기 방식');const controls=node('div',undefined,'vb-tools');controls.append(teamCount,gender,mode);
+        const labelTeamCounts=()=>{for(const option of teamCount.options) option.textContent=gender.value==='동성'?`남녀 각각 ${option.value}팀`:`${option.value}팀`;};
+        gender.addEventListener('change',labelTeamCounts);
         teamCount.value = '4';
         setup.append(title,controls,node('p','선택한 팀 개수에 맞춰 참석 학생 전원을 편성합니다. 팀별 인원과 성별 인원 차이를 1명 이내로 맞추고, 언더핸드·오버핸드 능력을 각각 고려합니다. 미입력 능력은 0으로 계산합니다. 팀은 생성 당시 명단으로 보관됩니다.'));
-        const balanced=btn('균형 팀 편성 및 대진표 생성',()=>guard(()=>{const fresh=structuredClone(state().data);fresh.events ||= [];fresh.skills ||= {};const teams=makeTeams(state().students,fresh.skills,Number(teamCount.value),gender.value);const event={id:crypto.randomUUID(),name:title.value.trim()||'빅발리볼',createdAt:new Date().toISOString(),mode:mode.value,teams,bracketVersion:2,matches:makeLeague(teams),scores:{}};fresh.events.push(event);activeEvent=event.id;commit(fresh);}));
+        const balanced=btn('균형 팀 편성 및 대진표 생성',()=>guard(()=>{const fresh=structuredClone(state().data);fresh.events ||= [];fresh.skills ||= {};const events=competitionGenders(gender.value).map(sex=>{
+            const teams=makeTeams(state().students,fresh.skills,Number(teamCount.value),sex);
+            const baseName=title.value.trim()||'빅발리볼';
+            const name=gender.value==='동성'?`${baseName} · ${sex}학생부`:baseName;
+            return {id:crypto.randomUUID(),name,createdAt:new Date().toISOString(),mode:mode.value,teams,bracketVersion:2,matches:makeLeague(teams),scores:{}};
+        });
+        fresh.events.push(...events);activeEvent=events[0].id;commit(fresh);}));
         const formation=select(['균형 팀 편성','실력별 리그 편성'],'편성 방식');formation.value=formationModes.get(className)||'균형 팀 편성';
         setup.querySelector('h3').after(formation);
-        const divisions=node('div');divisionEditor(divisions,{title,gender,mode});
+        const divisions=node('div');divisionEditor(divisions,{title,gender,mode});labelTeamCounts();
         const toggleFormation=()=>{const divided=formation.value==='실력별 리그 편성';formationModes.set(className,formation.value);balanced.hidden=divided;teamCount.hidden=divided;divisions.hidden=!divided;};
         formation.onchange=toggleFormation;toggleFormation();
         setup.append(balanced,divisions);panel.append(setup);

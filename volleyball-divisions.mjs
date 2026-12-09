@@ -1,3 +1,7 @@
+export function competitionGenders(format) {
+    return format === '동성' ? ['남', '여'] : [format];
+}
+
 export function divisionAbility(skill) {
     if (!skill) return null;
     const value = 'passes' in skill ? skill.passes : skill.under == null && skill.over == null ? null : Number(skill.under || 0) + Number(skill.over || 0);
@@ -5,7 +9,7 @@ export function divisionAbility(skill) {
 }
 
 export function splitDivisions(students, skills, gender) {
-    const eligible = students.filter(s => s.attendance && (gender === '혼성' || s.gender === gender));
+    const eligible = students.filter(s => s.attendance && (gender === '혼성' || gender === '동성' || s.gender === gender));
     const assignments = {};
     let upper = 0, lower = 0;
     for (const sex of [...new Set(eligible.map(s => s.gender))]) {
@@ -20,9 +24,12 @@ export function splitDivisions(students, skills, gender) {
 }
 
 export function buildDivisionTeams(students, skills, assignments, counts, gender, makeTeams) {
-    const eligible = students.filter(s => s.attendance && (gender === '혼성' || s.gender === gender));
+    const eligible = students.filter(s => s.attendance && (gender === '혼성' || gender === '동성' || s.gender === gender));
     if (eligible.some(s => ![0,1].includes(assignments[s.no]))) throw new Error('미측정 학생의 소속 리그를 먼저 지정하세요.');
-    return [0,1].map(d => makeTeams(eligible.filter(s=>assignments[s.no]===d),skills,counts[d],gender));
+    return [0,1].map(d => competitionGenders(gender).flatMap((sex,index) => {
+        const teams = makeTeams(eligible.filter(s=>assignments[s.no]===d),skills,counts[d],sex);
+        return gender === '동성' ? teams.map(t=>({...t,id:t.id+index*counts[d],name:`${sex}학생 ${t.name}`,sex})) : teams;
+    }));
 }
 
 // Drafts stay local until both competitions are created in one save.
@@ -50,7 +57,7 @@ export function createDivisionEditor({state,makeTeams,makeLeague,commit,onCreate
                 const line=el('div');line.className='vb-tools';
                 const name=el('input');name.value=draft.names[d];name.maxLength=40;name.setAttribute('aria-label',`${d+1}부 리그 이름`);name.oninput=()=>draft.names[d]=name.value;
                 const count=el('select');count.setAttribute('aria-label',`${d+1}부 팀 수`);
-                for(let n=2;n<=8;n++){const option=el('option',`${n}팀`);option.value=n;count.append(option);}count.value=draft.counts[d];
+                for(let n=2;n<=8;n++){const option=el('option',gender.value==='동성'?`남녀 각각 ${n}팀`:`${n}팀`);option.value=n;count.append(option);}count.value=draft.counts[d];
                 count.onchange=()=>{draft.counts[d]=Number(count.value);draft.teams=null;draw();};
                 line.append(el('strong',`${d+1}부`),name,count);box.append(line);
             }
@@ -75,7 +82,7 @@ export function createDivisionEditor({state,makeTeams,makeLeague,commit,onCreate
                     add('','리그 지정');draft.names.forEach((name,d)=>add(String(d),`${d+1}부 ${name}`));select.value=draft.assignments[s.no]??'';
                     select.onchange=()=>{draft.assignments[s.no]=select.value===''?null:Number(select.value);draw();};
                 }else{
-                    draft.teams.forEach((teams,d)=>teams.forEach(t=>add(`${d}:${t.id}`,`${draft.names[d]} · ${t.name}`)));
+                    draft.teams.forEach((teams,d)=>teams.filter(t=>!t.sex || t.sex===s.gender).forEach(t=>add(`${d}:${t.id}`,`${draft.names[d]} · ${t.name}`)));
                     draft.teams.forEach((teams,d)=>teams.forEach(t=>{if(t.members.some(m=>m.no===s.no))select.value=`${d}:${t.id}`;}));
                     select.onchange=()=>{
                         const [d,id]=select.value.split(':').map(Number);
@@ -91,13 +98,16 @@ export function createDivisionEditor({state,makeTeams,makeLeague,commit,onCreate
             }));
             if(!draft.teams)return;
             draft.teams.forEach((teams,d)=>{box.append(el('h3',`${d+1}부 ${draft.names[d]}`));teams.forEach(t=>box.append(el('p',`${t.name} (${t.members.length}명): ${t.members.map(s=>s.name).join(', ')}`)));});
-            box.append(button('두 리그 대회 생성',()=>{
+            box.append(button('리그 대회 생성',()=>{
                 if(draft.fingerprint!==fingerprint())throw new Error('자료가 변경되었습니다. 자동 배정부터 다시 실행하세요.');
                 if(draft.names.some(n=>!n.trim()) || draft.names[0].trim()===draft.names[1].trim())throw new Error('서로 다른 리그 이름을 입력하세요.');
                 if(draft.teams.flat().some(t=>!t.members.length))throw new Error('학생이 없는 팀이 있습니다. 팀 소속을 조정하세요.');
                 const fresh=structuredClone(state().data);fresh.events ||= [];
-                const events=draft.teams.map((teams,d)=>({id:crypto.randomUUID(),name:`${title.value.trim()||'빅발리볼'} · ${draft.names[d].trim()}`,createdAt:new Date().toISOString(),mode:mode.value,bracketVersion:2,
-                    teams:teams.map(t=>({...t,power:t.members.reduce((sum,s)=>sum+(divisionAbility(fresh.skills?.[s.no])||0),0)})),matches:makeLeague(teams),scores:{}}));
+                const events=draft.teams.flatMap((division,d)=>competitionGenders(gender.value).map(sex=>{
+                    const teams=division.filter(t=>!t.sex || t.sex===sex).map((t,i)=>({...t,id:i+1}));
+                    return {id:crypto.randomUUID(),name:`${title.value.trim()||'빅발리볼'} · ${draft.names[d].trim()}${gender.value==='동성'?` · ${sex}학생부`:''}`,createdAt:new Date().toISOString(),mode:mode.value,bracketVersion:2,
+                    teams:teams.map(t=>({...t,power:t.members.reduce((sum,s)=>sum+(divisionAbility(fresh.skills?.[s.no])||0),0)})),matches:makeLeague(teams),scores:{}};
+                }));
                 fresh.events.push(...events);drafts.delete(className);onCreated(events[0].id);commit(fresh);
             }));
         }
