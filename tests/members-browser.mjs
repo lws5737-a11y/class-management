@@ -60,29 +60,36 @@ try{
     await page.evaluate(()=>window.__vbFlush());
     const original=await page.evaluate(()=>window.__vbState().volleyball['4-1'].events[0]);
     const source=original.teams.find(t=>t.members.some(m=>m.no===1)),target=original.teams.find(t=>t.id!==source.id);
-    const member=page.getByRole('button',{name:/가상학생01 · 12회, 팀 이동/});
-    await page.waitForTimeout(150);
-    await member.scrollIntoViewIfNeeded();
-    if(width<768){
-      const cdp=await context.newCDPSession(page),r=await member.boundingBox();
-      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x+r.width/2,y:r.y+r.height/2}]});
-      await page.waitForTimeout(1100);
-      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-    }else await member.click();
-
-    await page.locator('#vb-member-dialog').waitFor({state:'visible',timeout:3000});
-    await page.waitForTimeout(550);
-    await page.getByRole('button',{name:`${target.name}으로 이동`,exact:true}).click();
+    const member=()=>page.locator('.vb-member-button[data-student-no="1"]');
+    const drag=async target=>{
+      await member().evaluate(e=>e.scrollIntoView({block:'center'}));
+      const r=await member().boundingBox(),t=await target.boundingBox();
+      const from={x:r.x+r.width/2,y:r.y+r.height/2},to={x:t.x+t.width/2,y:t.y+t.height/2};
+      if(width<768){
+        const cdp=await context.newCDPSession(page);
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[from]});await page.waitForTimeout(1100);
+        await target.evaluate(e=>e.scrollIntoView({block:'center'}));const dest=await target.boundingBox();to.x=dest.x+dest.width/2;to.y=dest.y+dest.height/2;
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[to]});await page.waitForTimeout(100);
+        assert.equal(await page.locator('.vb-drop-target').count(),1);
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();
+      }else{await page.mouse.move(from.x,from.y);await page.mouse.down();await page.waitForTimeout(1100);await target.evaluate(e=>e.scrollIntoView({block:'center'}));const dest=await target.boundingBox();to.x=dest.x+dest.width/2;to.y=dest.y+dest.height/2;await page.mouse.move(to.x,to.y,{steps:8});await page.mouse.up();}
+      await page.waitForTimeout(150);
+      assert.equal(await page.locator('.vb-drag-ghost').count(),0);
+      assert.equal(await page.locator('#vb-member-dialog').count(),0);
+    };
+    await drag(page.locator('.vb-team-card[data-team-id="'+target.id+'"] h3'));
     let current=await page.evaluate(()=>window.__vbState().volleyball['4-1'].events[0]);
     assert.equal(current.teams.find(t=>t.id===target.id).members.at(-1).no,1);
     const exchange=current.teams.find(t=>t.id===source.id).members[0];
-    await member.dispatchEvent('click',{detail:0});
-    await page.waitForTimeout(550);
-    await page.getByRole('button',{name:`${exchange.name}와 위치 교환`,exact:true}).click();
-    await page.evaluate(()=>window.__vbFlush());
+    await drag(page.locator('.vb-member-button[data-student-no="'+exchange.no+'"]'));
     current=await page.evaluate(()=>window.__vbState().volleyball['4-1'].events[0]);
     assert.equal(current.teams.find(t=>t.id===source.id).members[0].no,1);
     assert.equal(current.teams.find(t=>t.id===target.id).members.at(-1).no,exchange.no);
+    const sameTeam=current.teams.find(t=>t.id===source.id).members[1];
+    await drag(page.locator('.vb-member-button[data-student-no="'+sameTeam.no+'"]'));
+    await page.evaluate(()=>window.__vbFlush());
+    current=await page.evaluate(()=>window.__vbState().volleyball['4-1'].events[0]);
+    assert.equal(current.teams.find(t=>t.id===source.id).members[1].no,1);
     await page.reload();await choose('4-1');
     assert.deepEqual(await page.evaluate(()=>window.__vbState().volleyball['4-1'].events[0]),current);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
