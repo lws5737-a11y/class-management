@@ -103,9 +103,10 @@ export function createDivisionEditor({state,makeTeams,makeLeague,commit,onCreate
                 if(draft.names.some(n=>!n.trim()) || draft.names[0].trim()===draft.names[1].trim())throw new Error('서로 다른 리그 이름을 입력하세요.');
                 if(draft.teams.flat().some(t=>!t.members.length))throw new Error('학생이 없는 팀이 있습니다. 팀 소속을 조정하세요.');
                 const fresh=structuredClone(state().data);fresh.events ||= [];
+                const batchId=gender.value==='동성'?crypto.randomUUID():null;
                 const events=draft.teams.flatMap((division,d)=>competitionGenders(gender.value).map(sex=>{
                     const teams=division.filter(t=>!t.sex || t.sex===sex).map((t,i)=>({...t,id:i+1}));
-                    return {id:crypto.randomUUID(),name:`${title.value.trim()||'빅발리볼'} · ${draft.names[d].trim()}${gender.value==='동성'?` · ${sex}학생부`:''}`,createdAt:new Date().toISOString(),mode:mode.value,bracketVersion:2,
+                    return {id:crypto.randomUUID(),...(batchId && {batchId}),name:`${title.value.trim()||'빅발리볼'} · ${draft.names[d].trim()}${gender.value==='동성'?` · ${sex}학생부`:''}`,createdAt:new Date().toISOString(),mode:mode.value,bracketVersion:2,
                     teams:teams.map(t=>({...t,power:t.members.reduce((sum,s)=>sum+(divisionAbility(fresh.skills?.[s.no])||0),0)})),matches:makeLeague(teams),scores:{}};
                 }));
                 fresh.events.push(...events);drafts.delete(className);onCreated(events[0].id);commit(fresh);

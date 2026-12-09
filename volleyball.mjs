@@ -1,4 +1,4 @@
-import { competitionGenders, createDivisionEditor } from './volleyball-divisions.mjs?v=20261209-1';
+import { competitionGenders, createDivisionEditor } from './volleyball-divisions.mjs?v=20261209-2';
 export function parseSets(value) {
     const m = String(value).trim().match(/^(\d+)\s*:\s*(\d+)$/);
     if (!m) throw new Error('세트 스코어를 3:1처럼 입력하세요.');
@@ -132,6 +132,33 @@ function eventBracket(event) {
         : seededBracket(event.teams, event.scores);
 }
 
+function tournamentGroups(events) {
+    const groups = [];
+    const batches = new Map();
+    for (const event of events) {
+        if (event.batchId) {
+            if (!batches.has(event.batchId)) {
+                const group = [];
+                batches.set(event.batchId, group);
+                groups.push(group);
+            }
+            batches.get(event.batchId).push(event);
+            continue;
+        }
+        // Older versions saved the two divisions consecutively in the same operation.
+        const previous = groups.at(-1);
+        const first = previous?.[0];
+        if (previous?.length === 1 && !first.batchId && first.name.endsWith(' · 남학생부')
+            && event.name === first.name.slice(0,-4) + '여학생부' && event.mode === first.mode
+            && Math.abs(Date.parse(event.createdAt)-Date.parse(first.createdAt)) < 1000) {
+            previous.push(event);
+        } else {
+            groups.push([event]);
+        }
+    }
+    return groups;
+}
+
 export function initVolleyball({state,save,toggleAttendance}) {
     const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
     const btn=(text,fn)=>{const b=node('button',text,'ui-secondary');b.type='button';b.onclick=fn;return b;};
@@ -192,11 +219,12 @@ export function initVolleyball({state,save,toggleAttendance}) {
         gender.addEventListener('change',labelTeamCounts);
         teamCount.value = '4';
         setup.append(title,controls,node('p','선택한 팀 개수에 맞춰 참석 학생 전원을 편성합니다. 팀별 인원과 성별 인원 차이를 1명 이내로 맞추고, 언더핸드·오버핸드 능력을 각각 고려합니다. 미입력 능력은 0으로 계산합니다. 팀은 생성 당시 명단으로 보관됩니다.'));
-        const balanced=btn('균형 팀 편성 및 대진표 생성',()=>guard(()=>{const fresh=structuredClone(state().data);fresh.events ||= [];fresh.skills ||= {};const events=competitionGenders(gender.value).map(sex=>{
+        const balanced=btn('균형 팀 편성 및 대진표 생성',()=>guard(()=>{const fresh=structuredClone(state().data);fresh.events ||= [];fresh.skills ||= {};const batchId=gender.value==='동성'?crypto.randomUUID():null;
+        const events=competitionGenders(gender.value).map(sex=>{
             const teams=makeTeams(state().students,fresh.skills,Number(teamCount.value),sex);
             const baseName=title.value.trim()||'빅발리볼';
             const name=gender.value==='동성'?`${baseName} · ${sex}학생부`:baseName;
-            return {id:crypto.randomUUID(),name,createdAt:new Date().toISOString(),mode:mode.value,teams,bracketVersion:2,matches:makeLeague(teams),scores:{}};
+            return {id:crypto.randomUUID(),...(batchId && {batchId}),name,createdAt:new Date().toISOString(),mode:mode.value,teams,bracketVersion:2,matches:makeLeague(teams),scores:{}};
         });
         fresh.events.push(...events);activeEvent=events[0].id;commit(fresh);}));
         const formation=select(['균형 팀 편성','실력별 리그 편성'],'편성 방식');formation.value=formationModes.get(className)||'균형 팀 편성';
@@ -206,9 +234,35 @@ export function initVolleyball({state,save,toggleAttendance}) {
         formation.onchange=toggleFormation;toggleFormation();
         setup.append(balanced,divisions);panel.append(setup);
         if(!data.events.length)return;
-        const chooser=select([], '대회 선택');data.events.slice().reverse().forEach(e=>{const o=node('option',`${e.name} · ${e.mode}`);o.value=e.id;chooser.append(o);});if(!data.events.some(e=>e.id===activeEvent))activeEvent=data.events.at(-1).id;chooser.value=activeEvent;chooser.onchange=()=>{activeEvent=chooser.value;render();};panel.append(chooser);
-        const event=data.events.find(e=>e.id===activeEvent), content=node('div');content.append(node('h3',`${event.name} · ${event.mode}`));
-        panel.append(btn('선택한 대회 삭제',()=>{
+        const groups=tournamentGroups(data.events);
+        const selected=groups.find(group=>group.some(e=>e.id===activeEvent)) || groups.at(-1);
+        const chooser=select([], '대회 선택');
+        for(const group of [...groups].reverse()){
+            const first=group[0];
+            const label=group.length>1 ? first.name.replace(/ · 남학생부$/, '')+' · 동성' : first.name;
+            const option=node('option',label+' · '+first.mode);
+            option.value=first.id;
+            chooser.append(option);
+        }
+        activeEvent=selected[0].id;
+        chooser.value=activeEvent;
+        chooser.onchange=()=>{activeEvent=chooser.value;render();};
+        panel.append(chooser);
+        const results=node('div');
+        results.style.display='grid';
+        results.style.gridTemplateColumns='repeat(auto-fit,minmax(min(100%, 32rem),1fr))';
+        results.style.gap='1rem';
+        panel.append(results);
+        for(const event of selected) renderCompetition(event,results,className);
+    }
+    function renderCompetition(event,results,className){
+        const content=node('section');
+        content.style.minWidth='0';
+        const column=node('div');
+        column.style.minWidth='0';
+        results.append(column);
+        content.append(node('h3',`${event.name} · ${event.mode}`));
+        column.append(btn(event.name+' 삭제',()=>{
             if(!confirm(`“${event.name}” 대회의 팀과 경기 결과를 삭제할까요? 개인 능력 기록은 유지됩니다.`))return;
             const fresh=structuredClone(state().data);
             fresh.events=(fresh.events||[]).filter(e=>e.id!==event.id);
@@ -330,7 +384,7 @@ export function initVolleyball({state,save,toggleAttendance}) {
                 }
             });
         }
-        panel.append(content,btn(`${event.mode} 대진·결과 인쇄`,()=>print(event.name,content)));
+        column.append(content,btn(`${event.mode} 대진·결과 인쇄`,()=>print(event.name,content)));
     }
     return {render,refresh};
 }
