@@ -1,5 +1,5 @@
-import { competitionGenders, createDivisionEditor } from './volleyball-divisions.mjs?v=20261209-3';
-import { changeTeamMember, memberButton, showMemberDialog } from './volleyball-members.mjs?v=20261209-3';
+import { competitionGenders, createDivisionEditor } from './volleyball-divisions.mjs?v=20261210-1';
+import { changeTeamMember, memberButton } from './volleyball-members.mjs?v=20261210-1';
 export function parseSets(value) {
     const m = String(value).trim().match(/^(\d+)\s*:\s*(\d+)$/);
     if (!m) throw new Error('세트 스코어를 3:1처럼 입력하세요.');
@@ -166,7 +166,7 @@ export function initVolleyball({state,save,toggleAttendance}) {
     const panel=node('section',undefined,'hidden vb');panel.id='volleyball-section';document.getElementById('main-container').append(panel);
     const tab=btn('빅발리볼',()=>window.showTab('volleyball'));tab.id='tab-volleyball';document.getElementById('tab-stamp').after(tab);
     const icon = node('span','◉','ui-nav-icon'); icon.setAttribute('aria-hidden','true'); tab.prepend(icon);
-    const stylesheet = node('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = './volleyball.css?v=20261209-3'; document.head.append(stylesheet);
+    const stylesheet = node('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = './volleyball.css?v=20261210-1'; document.head.append(stylesheet);
     let activeEvent='',activeClass='';
     let refreshPending = false;
     const scoreDrafts = new Map();
@@ -276,7 +276,7 @@ export function initVolleyball({state,save,toggleAttendance}) {
         
         const teamGrid=node('div',undefined,'vb-team-grid');
         for(const [i,team] of event.teams.entries()){
-            const card=node('section',undefined,'vb-team-card');card.style.setProperty('--team-color',['#2563eb','#db2777','#059669','#d97706','#7c3aed','#0891b2','#dc2626','#475569'][i%8]);
+            const card=node('section',undefined,'vb-team-card');card.dataset.teamId=team.id;card.style.setProperty('--team-color',['#2563eb','#db2777','#059669','#d97706','#7c3aed','#0891b2','#dc2626','#475569'][i%8]);
             const heading=node('h3',team.name);
             const rename=btn('팀명 수정',()=>guard(()=>{
                 const entered=prompt('팀 이름을 입력하세요.',team.name);
@@ -292,14 +292,14 @@ export function initVolleyball({state,save,toggleAttendance}) {
             }));
             card.append(heading,rename,node('p',`${team.members.length}명 · 남 ${team.members.filter(s=>s.gender==='남').length} / 여 ${team.members.filter(s=>s.gender==='여').length}`));
             const names=node('div',undefined,'vb-member-chips');
-            team.members.forEach(s=>names.append(memberButton({student:s,passes:passCount(state().data.skills?.[s.no]),open:()=>{
-                showMemberDialog({event,student:s,apply:(target,no)=>{
+            team.members.forEach(s=>names.append(memberButton({student:s,passes:passCount(state().data.skills?.[s.no]),grid:teamGrid,teamId:team.id,apply:(target,no)=>{
+                    if(target===team.id&&(no===null||no===s.no))return;
                     if(state().className!==className)throw new Error('학급이 변경되었습니다. 다시 선택하세요.');
                     const fresh=structuredClone(state().data),index=fresh.events.findIndex(e=>e.id===event.id);
                     if(index<0 || JSON.stringify(fresh.events[index])!==JSON.stringify(event))throw new Error('대회가 변경되었습니다. 화면을 다시 열어주세요.');
                     const changed=changeTeamMember(event,s.no,target,no);
                     const played=event.matches.some(m=>m.score)||Object.keys(event.scores||{}).length>0;
-                    if(played){
+                    if(played&&target!==team.id){
                         if(!confirm('팀원을 변경하면 이 대회의 기존 경기 결과와 진출 결과를 초기화합니다. 계속할까요?'))return false;
                         changed.matches=makeLeague(changed.teams);changed.scores={};
                     }
@@ -307,7 +307,6 @@ export function initVolleyball({state,save,toggleAttendance}) {
                     fresh.events[index]=changed;
                     for(const key of scoreDrafts.keys()){const [cls,id]=JSON.parse(key);if(cls===className&&id===event.id)scoreDrafts.delete(key);}
                     commit(fresh);
-                }});
             }})));
             card.append(names);teamGrid.append(card);
         }
