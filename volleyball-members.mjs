@@ -8,7 +8,7 @@ export function changeTeamMember(event, studentNo, targetTeamId, targetNo=null) 
 }
 export function memberButton({student,passes,grid,teamId,apply}) {
  const b=document.createElement('button');b.type='button';b.className='vb-member-button';b.dataset.studentNo=student.no;b.dataset.teamId=teamId;
- b.textContent=student.name+' · '+(passes==null?'미측정':passes+'회');b.setAttribute('aria-label',b.textContent+', 1초간 눌러 드래그 이동 또는 교환');
+ b.textContent=student.name+' · '+(passes==null?'미측정':passes+'회');b.setAttribute('aria-label',b.textContent+', 0.5초간 눌러 드래그 이동 또는 교환');
  let timer,origin,active=false,pointer,ghost,target,frame,x,y,scrolling=false,lastY;
  const highlight=()=>{grid.querySelectorAll('.vb-drop-target').forEach(e=>e.classList.remove('vb-drop-target'));target=null;
   const hit=document.elementFromPoint(x,y),card=hit?.closest('.vb-team-card');
@@ -17,7 +17,7 @@ export function memberButton({student,passes,grid,teamId,apply}) {
  const cleanup=()=>{clearTimeout(timer);cancelAnimationFrame(frame);active=false;origin=null;delete b.dataset.pressing;b.classList.remove('vb-drag-source');ghost?.remove();ghost=null;grid.querySelectorAll('.vb-drop-target').forEach(e=>e.classList.remove('vb-drop-target'));if(pointer!==undefined&&b.hasPointerCapture(pointer))b.releasePointerCapture(pointer);};
  const tick=()=>{if(!active)return;if(!b.isConnected){cleanup();return;}const delta=y<60?-8:y>innerHeight-60?8:0;if(delta)window.scrollBy(0,delta);highlight();frame=requestAnimationFrame(tick);};
  b.addEventListener('pointerdown',e=>{if(e.button!==0)return;pointer=e.pointerId;scrolling=false;lastY=e.clientY;b.setPointerCapture(pointer);origin={x:e.clientX,y:e.clientY};x=e.clientX;y=e.clientY;b.dataset.pressing='true';
-  timer=setTimeout(()=>{if(!b.isConnected)return cleanup();active=true;b.setPointerCapture(pointer);b.classList.add('vb-drag-source');ghost=b.cloneNode(true);ghost.className='vb-drag-ghost';ghost.removeAttribute('aria-label');ghost.setAttribute('aria-hidden','true');document.body.append(ghost);ghost.style.left=x+'px';ghost.style.top=y+'px';tick();},1000);
+  timer=setTimeout(()=>{if(!b.isConnected)return cleanup();active=true;b.setPointerCapture(pointer);b.classList.add('vb-drag-source');ghost=b.cloneNode(true);ghost.className='vb-drag-ghost';ghost.removeAttribute('aria-label');ghost.setAttribute('aria-hidden','true');document.body.append(ghost);ghost.style.left=x+'px';ghost.style.top=y+'px';tick();},500);
  });
  b.addEventListener('touchmove',e=>{if(active)e.preventDefault();},{passive:false});
  b.addEventListener('pointermove',e=>{if(e.pointerId!==pointer||!origin)return;x=e.clientX;y=e.clientY;if(!active){if(Math.hypot(x-origin.x,y-origin.y)>10){clearTimeout(timer);delete b.dataset.pressing;scrolling=true;}if(scrolling&&e.pointerType==='touch')window.scrollBy(0,lastY-y);lastY=y;return;}e.preventDefault();ghost.style.left=x+'px';ghost.style.top=y+'px';highlight();});

@@ -1,5 +1,5 @@
 import { competitionGenders, createDivisionEditor } from './volleyball-divisions.mjs?v=20261210-1';
-import { changeTeamMember, memberButton } from './volleyball-members.mjs?v=20261210-1';
+import { changeTeamMember, memberButton } from './volleyball-members.mjs?v=20261210-2';
 export function parseSets(value) {
     const m = String(value).trim().match(/^(\d+)\s*:\s*(\d+)$/);
     if (!m) throw new Error('세트 스코어를 3:1처럼 입력하세요.');
@@ -189,11 +189,14 @@ export function initVolleyball({state,save,toggleAttendance}) {
     function render(){
         const {className,students}=state();if(!className)return;
         const data=structuredClone(state().data);data.skills ||= {};data.events ||= [];
+        const sameView = activeClass === className && panel.dataset.eventId === activeEvent && panel.getClientRects().length > 0;
+        const scrollPosition = sameView ? {top:window.scrollY,left:window.scrollX,behavior:'instant'} : null;
+        const rosterOpen = sameView ? panel.querySelector('details')?.open : undefined;
         if(activeClass!==className){activeClass=className;activeEvent='';}
         refreshPending=false;
         panel.replaceChildren(node('h2','빅발리볼'));
         panel.append(node('p','성공 횟수 입력 → 참석 학생 팀 편성 → 대회 생성 → 세트 스코어 기록. 능력은 입력 후 다른 칸을 누르면 저장됩니다.'));
-        const skills=node('details');skills.open=!data.events.length;skills.append(node('summary','학생 명단 · 참석 여부 · 패스 연결 횟수'));
+        const skills=node('details');skills.open=rosterOpen ?? !data.events.length;skills.append(node('summary','학생 명단 · 참석 여부 · 패스 연결 횟수'));
         const table=node('table'), head=node('tr'), thead=node('thead');['번호','이름','참석 여부','패스 연결 횟수'].forEach(v=>head.append(node('th',v)));thead.append(head);table.append(thead);
         for(const s of students){
             const row=node('tr');
@@ -255,6 +258,8 @@ export function initVolleyball({state,save,toggleAttendance}) {
         results.style.gap='1rem';
         panel.append(results);
         for(const event of selected) renderCompetition(event,results,className);
+        panel.dataset.eventId=activeEvent;
+        if(scrollPosition) window.scrollTo(scrollPosition);
     }
     function renderCompetition(event,results,className){
         const content=node('section');
