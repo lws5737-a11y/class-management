@@ -1,5 +1,5 @@
 import { competitionGenders, createDivisionEditor } from './volleyball-divisions.mjs?v=20261210-1';
-import { changeTeamMember, memberButton } from './volleyball-members.mjs?v=20261210-2';
+import { changeTeamMember, memberButton } from './volleyball-members.mjs?v=20261210-3';
 export function parseSets(value) {
     const m = String(value).trim().match(/^(\d+)\s*:\s*(\d+)$/);
     if (!m) throw new Error('세트 스코어를 3:1처럼 입력하세요.');
@@ -166,7 +166,7 @@ export function initVolleyball({state,save,toggleAttendance}) {
     const panel=node('section',undefined,'hidden vb');panel.id='volleyball-section';document.getElementById('main-container').append(panel);
     const tab=btn('빅발리볼',()=>window.showTab('volleyball'));tab.id='tab-volleyball';document.getElementById('tab-stamp').after(tab);
     const icon = node('span','◉','ui-nav-icon'); icon.setAttribute('aria-hidden','true'); tab.prepend(icon);
-    const stylesheet = node('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = './volleyball.css?v=20261210-1'; document.head.append(stylesheet);
+    const stylesheet = node('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = './volleyball.css?v=20261210-3'; document.head.append(stylesheet);
     let activeEvent='',activeClass='';
     let refreshPending = false;
     const scoreDrafts = new Map();

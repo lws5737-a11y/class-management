@@ -8,6 +8,7 @@ export function changeTeamMember(event, studentNo, targetTeamId, targetNo=null) 
 }
 export function memberButton({student,passes,grid,teamId,apply}) {
  const b=document.createElement('button');b.type='button';b.className='vb-member-button';b.dataset.studentNo=student.no;b.dataset.teamId=teamId;
+ b.dataset.gender=student.gender || '';
  b.textContent=student.name+' · '+(passes==null?'미측정':passes+'회');b.setAttribute('aria-label',b.textContent+', 0.5초간 눌러 드래그 이동 또는 교환');
  let timer,origin,active=false,pointer,ghost,target,frame,x,y,scrolling=false,lastY;
  const highlight=()=>{grid.querySelectorAll('.vb-drop-target').forEach(e=>e.classList.remove('vb-drop-target'));target=null;
